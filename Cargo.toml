@@ -211,7 +211,7 @@ block2 = "0.6.2"
 # And what Windows is: the Win32 interface, by the bindings wgpu already links
 # for Direct3D, each corner of it a feature, so only those named are built.
 [target.'cfg(windows)'.dependencies]
-windows = { version = "0.62.2", features = ["Win32_Graphics_DirectWrite", "Win32_Graphics_Gdi", "Win32_Storage_FileSystem", "Win32_UI_WindowsAndMessaging"] }
+windows = { version = "0.62.2", features = ["UI_ViewManagement", "Win32_Graphics_DirectWrite", "Win32_Graphics_Gdi", "Win32_Storage_FileSystem", "Win32_UI_WindowsAndMessaging"] }
 
 [build-dependencies]
 # Compiles `raw/shim.c`, the three accessors into LibRaw's data that its C

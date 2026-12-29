@@ -12,7 +12,9 @@
 //! and the accent color the user chose — read by `macos.rs` into a
 //! `System`, which `Theme::from_system` derives the same roles from.
 //! The appearance is asked again on every poll, so switching it reaches an
-//! open window as a new Omarchy theme does.
+//! open window as a new Omarchy theme does. Windows is asked the same way
+//! by `windows.rs`, for the two things it will say, light or dark and the
+//! accent, and the rest of a `System` is what its own applications wear.
 //!
 //! Nothing here is required. With no palette to read, which is every Linux
 //! machine that is not running Omarchy, [`Theme::FALLBACK`] is used: the
@@ -26,6 +28,8 @@
 #[cfg(target_os = "macos")]
 mod macos;
 mod palette;
+#[cfg(windows)]
+mod windows;
 
 pub use palette::{Mode, Palette};
 
@@ -126,7 +130,7 @@ const SEPARATION: u32 = 18;
 /// How far apart a color's channels have to be before it reads as a hue
 /// rather than a gray: well clear of the tint a Mac's graphite accent
 /// carries, well short of any accent a user picks for its color.
-#[cfg(any(target_os = "macos", test))]
+#[cfg(any(target_os = "macos", windows, test))]
 const HUE_SPREAD: u8 = 40;
 /// The most light the wash over the minimap may carry, as an HSV value. It
 /// goes over the part of the image the view is not showing, and has to read
@@ -170,6 +174,10 @@ impl Theme {
     pub fn detect() -> Theme {
         #[cfg(target_os = "macos")]
         if let Some(theme) = macos::theme() {
+            return theme;
+        }
+        #[cfg(windows)]
+        if let Some(theme) = windows::theme() {
             return theme;
         }
         match Palette::load() {
@@ -283,9 +291,10 @@ impl Theme {
 }
 
 /// What notices that the desktop's theme may have changed: the palette file
-/// on Omarchy, and on a Mac every poll, since the appearance and the accent
-/// color have no file to watch and asking AppKit for them again is a handful
-/// of lookups. What changed is left to [`Theme::detect`] and a comparison.
+/// on Omarchy, and on a Mac and on Windows every poll, since the appearance
+/// and the accent color have no file to watch and asking for them again is a
+/// handful of lookups. What changed is left to [`Theme::detect`] and a
+/// comparison.
 pub struct Watch {
     palette: crate::watch::Watch,
 }
@@ -300,18 +309,20 @@ pub fn watch() -> Watch {
 impl Watch {
     /// Whether the theme is worth reading again.
     pub fn poll(&mut self) -> bool {
-        self.palette.poll() || cfg!(target_os = "macos")
+        self.palette.poll() || cfg!(any(target_os = "macos", windows))
     }
 }
 
-/// The colors a Mac's appearance resolves to: what [`Theme::from_system`]
-/// derives the interface's roles from, as a palette is on Omarchy.
+/// The colors a Mac's appearance resolves to, or Windows': what
+/// [`Theme::from_system`] derives the interface's roles from, as a palette is
+/// on Omarchy.
 ///
 /// Each is AppKit's semantic color of the same name, in sRGB. The label and
 /// separator colors are translucent — they are meant to be drawn over what is
 /// under them — so they keep their alpha here, and the derivation lays them
-/// over the window to find the ink they come to.
-#[cfg(any(target_os = "macos", test))]
+/// over the window to find the ink they come to. Windows' are named in
+/// `windows.rs`, and are taken in the same way.
+#[cfg(any(target_os = "macos", windows, test))]
 #[derive(Clone, Copy, Debug)]
 pub struct System {
     pub mode: Mode,
@@ -328,9 +339,9 @@ pub struct System {
     pub orange: Color,
 }
 
-#[cfg(any(target_os = "macos", test))]
+#[cfg(any(target_os = "macos", windows, test))]
 impl Theme {
-    /// Derives the interface's roles from a Mac's appearance, as
+    /// Derives the interface's roles from the system's appearance, as
     /// [`Theme::from_palette`] does from Omarchy's palette: the window's
     /// background for the bars and the panels, the label colors for the
     /// text, the separator for the hairline, and the user's accent for what
@@ -403,14 +414,14 @@ impl Theme {
 
 /// `color` laid over the opaque `ground` at its own alpha: the ink a
 /// translucent color comes to where it is drawn.
-#[cfg(any(target_os = "macos", test))]
+#[cfg(any(target_os = "macos", windows, test))]
 fn over(color: Color, ground: Color) -> Color {
     mix(ground, color.with_alpha(255), color.a as f32 / 255.0)
 }
 
 /// Whether `color` has a hue to tell it from text, rather than being a gray
 /// that only its lightness parts from the gray around it.
-#[cfg(any(target_os = "macos", test))]
+#[cfg(any(target_os = "macos", windows, test))]
 fn hued(color: Color) -> bool {
     let peak = color.r.max(color.g).max(color.b);
     let floor = color.r.min(color.g).min(color.b);
