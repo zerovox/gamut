@@ -30,6 +30,7 @@
 //! from the monitor's EDID, which over the same logical size is the density
 //! a picture is shown at the size it prints by.
 
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::thread;
 
@@ -280,6 +281,9 @@ impl Listener {
                 .iter()
                 .filter_map(|output| Some((output.name.clone()?, output.screen()?)))
                 .collect(),
+            // A surface describes its own white to the compositor, which does
+            // the rest.
+            whites: HashMap::new(),
         };
         let Ok(mut shared) = self.table.lock() else {
             return;
