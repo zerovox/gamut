@@ -13,7 +13,7 @@
 
 use std::io;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Command, Output, Stdio};
 use std::sync::Arc;
 
 use roxmltree::{Document, Node};
@@ -56,7 +56,8 @@ const TOOLKIT: &str = "Image::ExifTool ";
 /// The directories a bare name is looked for in after `PATH`: where the
 /// program is put by the packages that do not put it on a PATH a program
 /// started from the desktop sees. A Mac app started from Finder or the Dock
-/// gets none of the shell's PATH at all.
+/// gets none of the shell's PATH at all; on Windows the desktop's is the
+/// shell's, and the installer puts itself on it.
 #[cfg(target_os = "linux")]
 const EXTRA_DIRS: &[&str] = &["/usr/bin/vendor_perl"];
 #[cfg(target_os = "macos")]
@@ -369,17 +370,22 @@ impl Program {
 }
 
 /// `configured` taken as a path where it has more than one component, and
-/// looked for in each of `dirs` in turn where it is a bare name.
+/// looked for in each of `dirs` in turn where it is a bare name. One with no
+/// extension is given the one a program has on Windows, as a shell there
+/// would give it.
 fn locate_in(configured: &str, dirs: &[PathBuf]) -> Option<PathBuf> {
-    let named = Path::new(configured);
     if configured.is_empty() {
         return None;
     }
+    let mut named = PathBuf::from(configured);
+    if cfg!(windows) && named.extension().is_none() {
+        named.set_extension(std::env::consts::EXE_EXTENSION);
+    }
     if named.components().count() > 1 {
-        return named.is_file().then(|| named.to_path_buf());
+        return named.is_file().then_some(named);
     }
     dirs.iter()
-        .map(|dir| dir.join(named))
+        .map(|dir| dir.join(&named))
         .find(|candidate| candidate.is_file())
 }
 
@@ -388,17 +394,10 @@ fn locate_in(configured: &str, dirs: &[PathBuf]) -> Option<PathBuf> {
 /// exiftool's to say — so that it cannot be read as an option.
 pub fn run(program: &Path, path: &Path) -> Result<Report, Failure> {
     let path = std::path::absolute(path).map_err(|error| Failure::Failed(error.to_string()))?;
-    let output = Command::new(program)
-        .args(ARGS)
-        .arg(&path)
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .output()
-        .map_err(|error| match error.kind() {
-            io::ErrorKind::NotFound => Failure::NotInstalled,
-            _ => Failure::Failed(error.to_string()),
-        })?;
+    let output = asked(program, &path).map_err(|error| match error.kind() {
+        io::ErrorKind::NotFound => Failure::NotInstalled,
+        _ => Failure::Failed(error.to_string()),
+    })?;
     // A damaged file is still read, and what is wrong with it arrives as
     // tags as well as on the error stream: only a refusal is read from
     // there.
@@ -412,6 +411,44 @@ pub fn run(program: &Path, path: &Path) -> Result<Report, Failure> {
         return Err(Failure::Failed(first));
     }
     parse(&String::from_utf8_lossy(&output.stdout)).map_err(Failure::Unreadable)
+}
+
+/// What `program` says of the file at `path`.
+#[cfg(not(windows))]
+fn asked(program: &Path, path: &Path) -> io::Result<Output> {
+    Command::new(program)
+        .args(ARGS)
+        .arg(path)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .output()
+}
+
+/// What `program` says of the file at `path`, which goes to it on its input
+/// and in UTF-8: exiftool reads its command line in the system's old
+/// character set, and a name that has no spelling there would not be found.
+#[cfg(windows)]
+fn asked(program: &Path, path: &Path) -> io::Result<Output> {
+    use std::io::Write;
+    use std::os::windows::process::CommandExt;
+
+    use windows::Win32::System::Threading::CREATE_NO_WINDOW;
+
+    let mut running = Command::new(program)
+        .args(ARGS)
+        .args(["-charset", "filename=utf8", "-@", "-"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        // It is a console program, and would open one.
+        .creation_flags(CREATE_NO_WINDOW.0)
+        .spawn()?;
+    if let Some(mut input) = running.stdin.take() {
+        // One that has gone already has said why on its error stream.
+        let _ = writeln!(input, "{}", path.display());
+    }
+    running.wait_with_output()
 }
 
 /// A run asked for: which asking it answers, and the file as it was when

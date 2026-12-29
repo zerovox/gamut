@@ -228,7 +228,8 @@ fn malformed_output_is_an_error() {
 }
 
 /// A path is taken as it is, and only where it is a file; a bare name is
-/// found in the directories given, in order.
+/// found in the directories given, in order, and without the extension a
+/// program may have.
 #[test]
 fn the_program_is_located() {
     let images = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("test_images");
@@ -247,6 +248,11 @@ fn the_program_is_located() {
     );
     assert_eq!(locate_in("png-rgb8.png", &[]), None);
     assert_eq!(locate_in("", std::slice::from_ref(&images)), None);
+
+    let program = std::env::current_exe().expect("the tests are a program");
+    let name = program.file_stem().and_then(|name| name.to_str());
+    let beside = program.parent().expect("in a directory").to_path_buf();
+    assert_eq!(locate_in(name.expect("utf-8"), &[beside]), Some(program));
 }
 
 /// The program on this machine, where there is one — required where

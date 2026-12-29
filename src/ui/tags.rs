@@ -27,11 +27,13 @@ const EMPTY: &str = "No tags.";
 /// What the tab says when the program is not there, line by line.
 const NOT_FOUND: &str = "exiftool was not found.";
 const REQUIRES: &str = "Raw data view requires exiftool to be installed on your system.";
-#[cfg(not(target_os = "macos"))]
+#[cfg(target_os = "linux")]
 const INSTALL: &str =
     "Install your distribution's package: perl-image-exiftool, libimage-exiftool-perl or exiftool.";
 #[cfg(target_os = "macos")]
 const INSTALL: &str = "Install it with `brew install exiftool`, or the package from exiftool.org.";
+#[cfg(windows)]
+const INSTALL: &str = "Install it with `winget install OliverBetz.ExifTool`, or from exiftool.org.";
 const CONFIGURE: &str = "Or set `exiftool` in the configuration file to its path.";
 /// And when it ran and refused the file, above the line it said why in.
 const FAILED: &str = "exiftool could not read this file.";
