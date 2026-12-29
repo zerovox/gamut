@@ -74,6 +74,10 @@ brew uninstall gamut
 rm -f /Applications/Gamut.app   # if you made the suggested link
 ```
 
+### Windows
+
+There is no packaged build for Windows yet, but gamut builds and runs there. See [Windows](docs/windows.md#building) for what to install and how to build it.
+
 ### Optional: exiftool
 
 `gamut` uses [`exiftool`](https://exiftool.org) for comprehensive raw image metadata presentation. Install it on your system if you want access to that data.
