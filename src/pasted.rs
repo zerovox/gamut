@@ -12,7 +12,8 @@
 //! `XDG_PICTURES_DIR` is not one of the variables a session exports — only
 //! the base directories are — so it usually has to be read out of
 //! `user-dirs.dirs`, a file of shell assignments, and there is a plain
-//! fallback for when it says nothing.
+//! fallback for when it says nothing. Windows keeps the answer itself, and is
+//! asked for it.
 
 use std::fs;
 use std::io::ErrorKind;
@@ -39,8 +40,30 @@ pub fn directory() -> Result<PathBuf> {
     if let Some(dir) = xdg::env_path("XDG_PICTURES_DIR") {
         return Ok(dir);
     }
+    #[cfg(windows)]
+    if let Some(dir) = pictures() {
+        return Ok(dir);
+    }
     let home = xdg::home().context("HOME is unset, so there is nowhere to keep a pasted image")?;
     Ok(configured(&home).unwrap_or_else(|| home.join("Pictures")))
+}
+
+/// Where Windows keeps the user's pictures, which is not always under the home
+/// directory: OneDrive moves the folder into its own when it backs it up.
+#[cfg(windows)]
+fn pictures() -> Option<PathBuf> {
+    use windows::Win32::System::Com::CoTaskMemFree;
+    use windows::Win32::UI::Shell::{FOLDERID_Pictures, KF_FLAG_DEFAULT, SHGetKnownFolderPath};
+    use windows::core::HSTRING;
+
+    // SAFETY: the path is the shell's, ended with a zero, read before it is
+    // given back and given back once.
+    unsafe {
+        let path = SHGetKnownFolderPath(&FOLDERID_Pictures, KF_FLAG_DEFAULT, None).ok()?;
+        let dir = PathBuf::from(HSTRING::from_wide(path.as_wide()).to_os_string());
+        CoTaskMemFree(Some(path.as_ptr().cast()));
+        Some(dir)
+    }
 }
 
 /// Makes an empty file for a pasted picture and hands back its path.
