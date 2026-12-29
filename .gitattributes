@@ -1,0 +1,8 @@
+# Text is checked out as it is kept, whatever Git is set to do on Windows:
+# the tests read files of this tree byte for byte, and scripts here run in a
+# Linux container. Git tells the binary fixtures from text itself.
+* text=auto eol=lf
+
+# Generated, with some licenses' own line endings in it, and compared byte
+# for byte.
+THIRD-PARTY-NOTICES -text
