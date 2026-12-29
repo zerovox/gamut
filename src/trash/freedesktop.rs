@@ -20,7 +20,7 @@
 
 use std::fs;
 use std::io::{self, ErrorKind, Write};
-use std::os::unix::ffi::OsStrExt;
+#[cfg(unix)]
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
@@ -98,14 +98,16 @@ impl Trash {
         let name = original
             .file_name()
             .ok_or_else(|| anyhow!("{} has no name to keep", crate::shown_path(&original)))?;
-        let (stem, extension) = split_name(name.as_bytes());
+        let (stem, extension) = split_name(name.as_encoded_bytes());
         for attempt in 1..=NAMES {
             let mut in_trash = stem.to_vec();
             if attempt > 1 {
                 in_trash.extend_from_slice(format!(".{attempt}").as_bytes());
             }
             in_trash.extend_from_slice(extension);
-            let in_trash = std::ffi::OsStr::from_bytes(&in_trash);
+            // SAFETY: the bytes of a name, cut ahead of its dot and with
+            // digits put in there.
+            let in_trash = unsafe { std::ffi::OsStr::from_encoded_bytes_unchecked(&in_trash) };
             let mut info_name = in_trash.to_os_string();
             info_name.push(".trashinfo");
             let info_path = info.join(&info_name);
@@ -171,8 +173,8 @@ impl Trash {
     /// it is not there. Where that cannot be made, the home trash after
     /// all, by copying.
     fn place_for(&self, original: &Path) -> Result<Place> {
-        let device = fs::symlink_metadata(original)?.dev();
-        let home_device = existing_ancestor(&self.home).map(|dir| dir.dev());
+        let device = device_of(&fs::symlink_metadata(original)?);
+        let home_device = existing_ancestor(&self.home).map(|dir| device_of(&dir));
         if home_device == Some(device) {
             return Ok(Place {
                 dir: self.home.clone(),
@@ -277,9 +279,22 @@ fn same_device(a: &Path, b: &Path) -> bool {
         fs::symlink_metadata(path)
             .ok()
             .or_else(|| existing_ancestor(path))
-            .map(|metadata| metadata.dev())
+            .map(|metadata| device_of(&metadata))
     };
     device(a).is_some() && device(a) == device(b)
+}
+
+/// The filesystem `metadata` was read on, by number.
+#[cfg(unix)]
+fn device_of(metadata: &fs::Metadata) -> u64 {
+    metadata.dev()
+}
+
+/// Windows says no such number, and there every trash of this kind is a
+/// test's own, beside the files put in it.
+#[cfg(windows)]
+fn device_of(_: &fs::Metadata) -> u64 {
+    0
 }
 
 /// The metadata of the nearest ancestor of `path` that exists, `path`
@@ -295,7 +310,7 @@ fn mount_top(path: &Path, device: u64) -> PathBuf {
     let mut top = path.to_path_buf();
     for ancestor in path.ancestors().skip(1) {
         match fs::symlink_metadata(ancestor) {
-            Ok(metadata) if metadata.dev() == device => top = ancestor.to_path_buf(),
+            Ok(metadata) if device_of(&metadata) == device => top = ancestor.to_path_buf(),
             _ => break,
         }
     }
@@ -305,6 +320,7 @@ fn mount_top(path: &Path, device: u64) -> PathBuf {
 /// The trash directory at the top of a mount, made if need be: `.Trash/<uid>`
 /// inside a `.Trash` that an administrator made sticky, or else the user's
 /// own `.Trash-<uid>`. `None` where neither can be had.
+#[cfg(unix)]
 fn mounted_trash(top: &Path) -> Option<PathBuf> {
     // SAFETY: getuid cannot fail and takes nothing.
     let uid = unsafe { libc::getuid() };
@@ -323,6 +339,12 @@ fn mounted_trash(top: &Path) -> Option<PathBuf> {
     Some(mine)
 }
 
+/// On Windows there is one device and so no other mount to find one on.
+#[cfg(windows)]
+fn mounted_trash(_: &Path) -> Option<PathBuf> {
+    None
+}
+
 /// A name cut before its extension, so that a number can go between: the
 /// file keeps the extension a file manager reads its kind from. A name
 /// with no extension, or a dot-file's, is all stem.
@@ -336,7 +358,7 @@ fn split_name(name: &[u8]) -> (&[u8], &[u8]) {
 /// `path` as the `Path=` line writes it: every byte outside the unreserved
 /// set percent-encoded, the separator apart, as a URI's path is.
 fn percent_encoded(path: &Path) -> String {
-    uri::percent_encoded(path.as_os_str().as_bytes(), uri::unreserved)
+    uri::percent_encoded(&uri::path_bytes(path), uri::unreserved)
 }
 
 /// The moment `now` as the `DeletionDate=` line writes it: local time, in

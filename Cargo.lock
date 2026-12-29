@@ -1029,6 +1029,7 @@ dependencies = [
  "wayland-protocols",
  "wgpu",
  "windows",
+ "windows-core",
  "winit",
  "wl-clipboard-rs",
 ]
