@@ -1,8 +1,10 @@
 # Build the C libraries a Windows build links statically, from a pinned
 # release of vcpkg: LibRaw, which develops camera raw files, and libheif,
-# which reads HEIC and AVIF. vcpkg checks the sources it downloads against
-# checksums of its own, and fetches the build tools it wants (CMake, Ninja,
-# NASM), so none of them has to be installed.
+# which reads HEIC and AVIF. With them comes the one library that is not
+# linked but put beside the program: dxcompiler.dll, as Microsoft builds and
+# releases it, which compiles the shaders for Direct3D. vcpkg checks what it
+# downloads against checksums of its own, and fetches the build tools it
+# wants (CMake, Ninja, NASM), so none of them has to be installed.
 #
 # libheif is built to decode and nothing else: libde265 for HEIC, AOM for
 # AVIF. Its default features would bring in x265, an encoder this program
@@ -26,8 +28,8 @@ param([string]$Root)
 $ErrorActionPreference = 'Stop'
 
 $Release = '2026.10.16'
-$Triplet = 'x64-windows-static-md'
-$Ports = 'libheif[core,aom]', 'libraw[core,dng-lossy]'
+$Triplet = 'x64-windows-static'
+$Ports = 'libheif[core,aom]', 'libraw[core,dng-lossy]', 'directx-dxc'
 
 if (-not $Root) { $Root = Join-Path $PSScriptRoot '..\target\vcpkg' }
 $Root = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Root)

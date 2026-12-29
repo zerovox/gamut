@@ -3,3 +3,10 @@
 # nothing on the other platforms. A VCPKG_ROOT already in the environment wins.
 [env]
 VCPKG_ROOT = { value = "target/vcpkg", relative = true }
+
+# The C runtime goes into the program, where MSVC's would otherwise be a DLL
+# that a machine without Visual Studio may not have. The C libraries are built
+# to match, and it is by this that the `vcpkg` crate knows which build of them
+# to look for.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

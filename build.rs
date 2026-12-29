@@ -35,7 +35,7 @@
 //! there as it does everywhere.
 //!
 //! And there the compiler Direct3D's shaders go through is put beside the
-//! program, out of the Windows SDK: see `render/adapter/windows.rs`. The
+//! program, out of the same vcpkg: see `render/adapter/windows.rs`. The
 //! program is given its icon there too, and the name and version Explorer
 //! shows for it, which come from `Cargo.toml`.
 
@@ -59,7 +59,7 @@ fn main() {
     #[cfg(windows)]
     embed_resources();
     #[cfg(windows)]
-    if let Err(error) = place_shader_compiler() {
+    if let Err(error) = place_shader_compiler(&include_paths) {
         println!(
             "cargo:warning=no dxcompiler.dll beside the program, which will draw with Vulkan and \
              without HDR: {error}"
@@ -86,22 +86,17 @@ fn embed_resources() {
         .expect("the Windows SDK's resource compiler");
 }
 
-/// Copies `dxcompiler.dll` from the Windows SDK to where the program is
-/// built, which is the directory `OUT_DIR`'s `build` is in.
+/// Copies `dxcompiler.dll` to where the program is built, which is the
+/// directory `OUT_DIR`'s `build` is in, from beside the headers vcpkg
+/// installed: a triplet keeps its DLLs in `bin` and its headers in `include`.
 #[cfg(windows)]
-fn place_shader_compiler() -> Result<(), Box<dyn std::error::Error>> {
+fn place_shader_compiler(include_paths: &[PathBuf]) -> Result<(), Box<dyn std::error::Error>> {
     const NAME: &str = "dxcompiler.dll";
-    println!("cargo:rerun-if-env-changed=WindowsSdkDir");
-    // Set in a developer prompt; elsewhere the SDK is where it installs.
-    let sdk = match std::env::var_os("WindowsSdkDir") {
-        Some(sdk) => PathBuf::from(sdk),
-        None => PathBuf::from(std::env::var("ProgramFiles(x86)")?).join("Windows Kits/10"),
-    };
-    let machine = match std::env::var("CARGO_CFG_TARGET_ARCH")?.as_str() {
-        "aarch64" => "arm64",
-        _ => "x64",
-    };
-    let from = sdk.join("Redist/D3D").join(machine).join(NAME);
+    let from = include_paths
+        .first()
+        .ok_or("vcpkg names no headers")?
+        .with_file_name("bin")
+        .join(NAME);
     println!("cargo:rerun-if-changed={}", from.display());
     let out = PathBuf::from(std::env::var("OUT_DIR")?);
     let to = out
@@ -111,37 +106,11 @@ fn place_shader_compiler() -> Result<(), Box<dyn std::error::Error>> {
         .ok_or("OUT_DIR is not laid out as expected")?
         .join(NAME);
     let compiler = std::fs::read(&from).map_err(|error| format!("{}: {error}", from.display()))?;
-    // The oldest wgpu takes: Windows runs none of the shaders of one before
-    // it without a second library to sign them.
-    let version = file_version(&compiler).ok_or("dxcompiler.dll carries no version")?;
-    if version < [1, 8, 2502] {
-        // Left by an earlier build, it would be found all the same.
-        let _ = std::fs::remove_file(&to);
-        let [major, minor, build] = version;
-        return Err(format!(
-            "the Windows SDK's is {major}.{minor}.{build}, and 1.8.2502 is the oldest that will do"
-        )
-        .into());
-    }
     // One already there may be in use by a program that is running.
     if !std::fs::read(&to).is_ok_and(|kept| kept == compiler) {
         std::fs::write(&to, compiler)?;
     }
     Ok(())
-}
-
-/// The version a Windows binary says it is, the first three numbers of it:
-/// they follow a signature, and the version of the structure they are in.
-#[cfg(windows)]
-fn file_version(binary: &[u8]) -> Option<[u16; 3]> {
-    const SIGNATURE: [u8; 4] = 0xfeef_04bd_u32.to_le_bytes();
-    let at = binary.windows(4).position(|four| four == SIGNATURE)?;
-    let number = |offset: usize| {
-        let two = binary.get(at + offset..at + offset + 2)?;
-        Some(u16::from_le_bytes(two.try_into().ok()?))
-    };
-    // Each half of the version has its lower number first.
-    Some([number(10)?, number(8)?, number(14)?])
 }
 
 /// Prints the lines that link vcpkg's LibRaw, and says where its header is.
