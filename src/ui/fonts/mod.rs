@@ -3,7 +3,8 @@
 //! is shipped with the binary.
 //!
 //! Which face that is, is the desktop's to say, and it is asked directly —
-//! on Linux, fontconfig; see `fontconfig.rs`; on a Mac, AppKit; see `macos.rs`. Where there is nobody to ask,
+//! on Linux, fontconfig; see `fontconfig.rs`; on a Mac, AppKit; see `macos.rs`;
+//! on Windows, DirectWrite; see `windows.rs`. Where there is nobody to ask,
 //! fontdb reads the font directories itself and answers as best it can.
 //!
 //! egui takes fonts as bytes, so each face is read whole once at startup and
