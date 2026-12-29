@@ -72,7 +72,10 @@ occupies is what the next draw shows, through a chain built again from it. Where
 adapter can be had they report success rather than failing for a reason that
 has nothing to do with the code; on a machine that has one, setting
 `GAMUT_REQUIRE_GPU` makes a run that could not open it fail instead, which is
-how a run proves they ran. On a Mac they run on Metal.
+how a run proves they ran. On a Mac they run on Metal. On Windows they run on
+Vulkan, there being no shader compiler beside the test binary, and the window
+is drawn with Direct3D 12; [Windows](windows.md#checking-a-change) says how to
+run them on that.
 
 One test runs `exiftool` itself over the fixtures (`exiftool::tests`): a
 file's tags, a missing file's refusal, and a truncated file read with
@@ -81,14 +84,20 @@ warnings. It returns early where the program is not installed, and
 parsing, the tree and the copies are tested without it, over a fixture of
 its output written into the test.
 
-The suite runs on Linux and on a Mac alike. The tests that name a chord or a
-gesture read `Keymap::table()` and `Gestures::table()`, the same on both;
-`Keymap::mac()` and `Gestures::mac()` are built and tested on both too, so a
-Linux run checks the Mac's defaults. What is tested of each platform's own
-desktop half runs only there: the portal, the freedesktop openers and D-Bus
-on Linux, the pasteboard's table of types and the headroom's steps on a Mac.
-The freedesktop trash is tested on both, since the tests' trash is one on
-both.
+The suite runs on Linux, on a Mac and on Windows alike. The tests that name a
+chord or a gesture read `Keymap::table()` and `Gestures::table()`, the same on
+all three; `Keymap::mac()` and `Gestures::mac()` are built and tested on all
+three too, so a Linux run checks the Mac's defaults. What is tested of each
+platform's own desktop half runs only there: the portal, the freedesktop
+openers and D-Bus on Linux, the pasteboard's table of types and the headroom's
+steps on a Mac, the clipboard's formats and the Recycle Bin's records on
+Windows. The freedesktop trash is tested on all three, since the tests' trash
+is one on all three.
+
+A test that changes a directory and expects its modification time to move
+first waits for `watch::next_tick`: NTFS stamps by a clock that ticks as
+seldom as every sixteen milliseconds, and two changes within one tick are one
+to anything that only `stat`s.
 
 `test_images/` holds a hundred real fixtures — see its README — covering every pixel
 layout the decoder can produce and every per-format encoding with its own code

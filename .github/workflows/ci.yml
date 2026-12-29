@@ -112,3 +112,34 @@ jobs:
         run: cargo doc --no-deps
         env:
           RUSTDOCFLAGS: -D warnings
+
+  # And on Windows: the shell, COM and DXGI half of each desktop service. The
+  # GPU tests report success there, the runner having no adapter for them.
+  windows:
+    name: Windows
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # The C libraries are built from source, which takes far longer than
+      # everything after it, and change only when the script does.
+      - name: Keep the libraries it links
+        uses: actions/cache@v4
+        with:
+          path: target/vcpkg
+          key: vcpkg-${{ hashFiles('bin/windows-deps.ps1') }}
+
+      - name: Build the libraries it links
+        run: bin\windows-deps.ps1
+
+      - name: Clippy
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: Tests
+        run: cargo test
+
+      - name: Documentation
+        run: cargo doc --no-deps
+        env:
+          RUSTDOCFLAGS: -D warnings
