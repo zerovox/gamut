@@ -162,7 +162,10 @@ const FLAGS: &[Flag] = &[
         help: &[
             "Print a configuration file, every setting at its",
             "default and commented out, to be saved as",
+            #[cfg(not(windows))]
             "~/.config/gamut/config and edited",
+            #[cfg(windows)]
+            r"%APPDATA%\gamut\config and edited",
         ],
         apply: |_, _| {
             print!("{}", Config::template());
