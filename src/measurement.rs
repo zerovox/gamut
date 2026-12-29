@@ -6,7 +6,8 @@
 //! On Linux it is the locale's territory, as glibc's `LC_MEASUREMENT` decides
 //! it: the variables `setlocale` would consult, in its order, read directly,
 //! since the program never calls it. On a Mac it is the region's setting in
-//! System Settings, which `NSLocale` answers.
+//! System Settings, which `NSLocale` answers, and on Windows the one in
+//! Settings, which the user can also set apart from the region.
 
 use std::sync::OnceLock;
 
@@ -27,7 +28,24 @@ fn read() -> Unit {
     }
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(windows)]
+fn read() -> Unit {
+    use windows::Win32::Globalization::{GetLocaleInfoEx, LOCALE_IMEASURE};
+    use windows::core::PCWSTR;
+
+    // One digit and the zero that ends it. No name is the user's own locale,
+    // with whatever they changed in it.
+    let mut system = [0; 2];
+    // SAFETY: the buffer outlives the call, which is told how long it is.
+    unsafe { GetLocaleInfoEx(PCWSTR::null(), LOCALE_IMEASURE, Some(&mut system)) };
+    if system[0] == u16::from(b'1') {
+        Unit::Inches
+    } else {
+        Unit::Millimeters
+    }
+}
+
+#[cfg(target_os = "linux")]
 fn read() -> Unit {
     let locale = ["LC_ALL", "LC_MEASUREMENT", "LANG"]
         .into_iter()
@@ -40,7 +58,7 @@ fn read() -> Unit {
 /// The unit a locale's name — `en_US.UTF-8`, `my_MM@calendar` — measures in,
 /// by its territory: the United States, Liberia and Myanmar, the three
 /// glibc's locales give the US system.
-#[cfg_attr(target_os = "macos", allow(dead_code))]
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 fn of_locale(locale: &str) -> Unit {
     let territory = locale
         .split(['.', '@'])
