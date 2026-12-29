@@ -35,7 +35,9 @@
 //! there as it does everywhere.
 //!
 //! And there the compiler Direct3D's shaders go through is put beside the
-//! program, out of the Windows SDK: see `render/adapter/windows.rs`.
+//! program, out of the Windows SDK: see `render/adapter/windows.rs`. The
+//! program is given its icon there too, and the name and version Explorer
+//! shows for it, which come from `Cargo.toml`.
 
 use std::path::PathBuf;
 
@@ -55,12 +57,29 @@ fn main() {
         .flag_if_supported("-ffat-lto-objects")
         .compile("gamut_libraw_shim");
     #[cfg(windows)]
+    embed_resources();
+    #[cfg(windows)]
     if let Err(error) = place_shader_compiler() {
         println!(
             "cargo:warning=no dxcompiler.dll beside the program, which will draw with Vulkan and \
              without HDR: {error}"
         );
     }
+}
+
+/// Puts the icon in the program, under the number `window::with_icon` asks
+/// for it by, which is the one the crate gives it.
+#[cfg(windows)]
+fn embed_resources() {
+    const ICON: &str = "packaging/windows-icon.ico";
+    println!("cargo:rerun-if-changed={ICON}");
+    winresource::WindowsResource::new()
+        .set_icon(ICON)
+        // Explorer calls a program by its description, which is otherwise
+        // the crate's whole sentence.
+        .set("FileDescription", env!("CARGO_PKG_NAME"))
+        .compile()
+        .expect("the Windows SDK's resource compiler");
 }
 
 /// Copies `dxcompiler.dll` from the Windows SDK to where the program is

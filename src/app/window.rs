@@ -236,11 +236,37 @@ pub(super) fn with_app_id(attributes: WindowAttributes) -> WindowAttributes {
     attributes
 }
 
+/// The window's icon, where that is the window's to say: on Windows, for its
+/// title bar and for the taskbar, the one the build put in the program.
+/// Elsewhere this does nothing.
+pub(super) fn with_icon(attributes: WindowAttributes) -> WindowAttributes {
+    #[cfg(windows)]
+    {
+        use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_CXSMICON, SM_CYSMICON};
+        use winit::platform::windows::{IconExtWindows, WindowAttributesExtWindows};
+        use winit::window::Icon;
+
+        // The only icon it carries, by the number `build.rs` gives it. The
+        // size Windows picks where none is asked for is the taskbar's.
+        const NUMBER: u16 = 1;
+        // SAFETY: two calls that read a number each.
+        let [width, height] =
+            [SM_CXSMICON, SM_CYSMICON].map(|side| unsafe { GetSystemMetrics(side) }.max(1) as u32);
+        let small = PhysicalSize::new(width, height);
+        attributes
+            .with_window_icon(Icon::from_resource(NUMBER, Some(small)).ok())
+            .with_taskbar_icon(Icon::from_resource(NUMBER, None).ok())
+    }
+    #[cfg(not(windows))]
+    attributes
+}
+
 /// The program's icon, where the desktop takes it from the program rather
 /// than from somewhere it was installed: on a Mac with no application bundle
 /// to carry one, the Dock shows whatever the running program sets. The
 /// picture is the one in `packaging/`, which macOS reads as SVG itself.
-/// Elsewhere the desktop entry names the icon, and this does nothing.
+/// On Linux the desktop entry names the icon and on Windows [`with_icon`]
+/// does, and this does nothing.
 pub(super) fn show_icon() {
     #[cfg(target_os = "macos")]
     {

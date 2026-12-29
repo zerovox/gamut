@@ -2614,11 +2614,11 @@ impl App {
             self.sizing.asked,
             window::Chrome::new(self.ui_scale),
         );
-        let attributes = window::with_app_id(
+        let attributes = window::with_icon(window::with_app_id(
             Window::default_attributes()
                 .with_title(self.title())
                 .with_inner_size(size),
-        );
+        ));
 
         let window = match event_loop.create_window(attributes) {
             Ok(window) => Arc::new(window),
