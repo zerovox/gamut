@@ -125,7 +125,8 @@ name is already in the directory is the filesystem's answer, which
 keeps the judgment testable against nothing but strings, and keeps the
 order of what stops a rename in one place — unchanged first, since the
 file's own name is nothing to do whatever else is true of it; then whether
-it is a name at all, a slash meaning a move and the dialog not moving;
+it is a name at all, a slash meaning a move and the dialog not moving, and
+Windows having names it takes for something else (`rename::windows_allows`);
 then the directory. The extension changing is a `Fine` with a word beside
 it rather than a refusal, set in the caution color where a refusal is set
 in the warning color, and the field's outline follows the same split. The

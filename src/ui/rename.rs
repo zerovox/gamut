@@ -113,13 +113,37 @@ pub fn judge_name(typed: &str, exists: impl FnOnce(&str) -> bool) -> Result<(), 
     if typed.contains(std::path::is_separator) {
         return Err(Refusal::Slash);
     }
-    if typed == "." || typed == ".." || typed.contains('\0') {
+    if typed == "." || typed == ".." || typed.contains('\0') || !windows_allows(typed) {
         return Err(Refusal::NotAName);
     }
     if exists(typed) {
         return Err(Refusal::Taken);
     }
     Ok(())
+}
+
+/// Whether Windows can give a file the name `typed`; every other system can.
+///
+/// Asked before the rename because Windows does not always refuse one: past
+/// a colon a name is a stream inside the file ahead of it, a dot or a space
+/// at the end is dropped without a word, and `NUL` and its like are devices
+/// whatever directory they are named in.
+fn windows_allows(typed: &str) -> bool {
+    const DEVICES: [&str; 4] = ["CON", "PRN", "AUX", "NUL"];
+    const NUMBERED: [&str; 2] = ["COM", "LPT"];
+    if !cfg!(windows) {
+        return true;
+    }
+    let stem = typed.split('.').next().unwrap_or_default().trim_end();
+    let stem = stem.to_ascii_uppercase();
+    let device = DEVICES.contains(&stem.as_str())
+        || NUMBERED.iter().any(|port| {
+            stem.strip_prefix(port)
+                .is_some_and(|number| matches!(number.as_bytes(), [b'1'..=b'9']))
+        });
+    !(device
+        || typed.ends_with(['.', ' '])
+        || typed.contains(|c: char| c < ' ' || r#"<>:"|?*"#.contains(c)))
 }
 
 /// What can be made of the name in the field.
@@ -575,6 +599,20 @@ mod tests {
         // The name as it is is not asked about, even though it is there.
         assert_eq!(judge("a.png", "a.png", |_| true), Verdict::Unchanged);
         assert_eq!(judge("a.png", "b.png", never), Verdict::Fine(None));
+    }
+
+    /// What Windows would take for something else, or quietly change, is
+    /// refused there and is a name like any other elsewhere.
+    #[test]
+    fn a_name_windows_cannot_give_a_file_is_refused_there() {
+        let never = |_: &str| false;
+        for name in ["a:b.png", "a?.png", "a.png.", "a.png ", "nul.png", "COM1"] {
+            let refused = judge_name(name, never) == Err(Refusal::NotAName);
+            assert_eq!(refused, cfg!(windows), "{name}");
+        }
+        for name in ["console.png", "COM.png", "com10.png", "a b.png", ".hidden"] {
+            assert_eq!(judge_name(name, never), Ok(()), "{name}");
+        }
     }
 
     /// An extension that changes is allowed and said; one that changes
