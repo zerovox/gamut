@@ -4,6 +4,17 @@ Notable changes to `gamut` as maintained overly verbosely by AI. The format foll
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Added
+
+- `gamut` runs on Windows, built from source: see
+  [`docs/windows.md`](docs/windows.md) for what to install and what to run.
+  It reads every format it reads elsewhere, wears Windows' light or dark
+  theme and accent, and uses the desktop's own clipboard, file dialog,
+  Recycle Bin and "Open with" list. The keys are the ones on Linux. HDR
+  output is written for it but has not been tried on an HDR monitor yet.
+
 ## 0.14.2 - 2026-12-13
 
 ### Fixed

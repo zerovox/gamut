@@ -262,7 +262,7 @@ per tag; and **JSON** or **XML**, which keep lists and structures nested.
 
 The tab needs ExifTool installed. It is `perl-image-exiftool` on Arch,
 `libimage-exiftool-perl` on Debian and Ubuntu, `perl-Image-ExifTool` on
-Fedora, and `exiftool` in Homebrew. If it is installed somewhere `gamut`
+Fedora, `exiftool` in Homebrew, and `OliverBetz.ExifTool` in winget. If it is installed somewhere `gamut`
 does not find it, set `exiftool` in the
 [configuration file](SETTINGS.md) to its path. While it is not found, the
 tab has buttons to visit the ExifTool website, to edit the configuration

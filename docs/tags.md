@@ -64,7 +64,10 @@ exiftool -X -l -D -t -G1 -a -u -struct -api LargeFileSupport=1 /absolute/path
 
 The path is made absolute with `std::path::absolute`, so it cannot be read
 as an option, but not canonicalized, so a missing file is exiftool's to
-report. There is no shell. A damaged file exits 0 with `ExifTool:Warning`
+report. On Windows it goes to exiftool on its standard input instead, in UTF-8
+(`-charset filename=utf8 -@ -`), because the command line reaches a Perl
+program there in the system's old character set, which cannot spell every
+name. There is no shell. A damaged file exits 0 with `ExifTool:Warning`
 tags, which the tab shows like any other; stderr is read only on a non-zero
 exit, whose first line is what `Failure::Failed` carries and the tab says.
 The version is `et:toolkit`'s.
@@ -77,7 +80,9 @@ directories a desktop-launched program's `PATH` misses: Arch puts Perl
 scripts in `/usr/bin/vendor_perl`, and a Mac app started from Finder or the
 Dock inherits none of the shell's environment, so Homebrew's
 `/opt/homebrew/bin` and `/usr/local/bin` and MacPorts' `/opt/local/bin` are
-probed there. `Program::locate` looks again each time the tab asks while
+probed there. On Windows a program started from the desktop has the shell's
+`PATH`, so nothing more is probed, and a name without an extension is given
+`.exe`. `Program::locate` looks again each time the tab asks while
 nothing has been found, so installing it while the program runs works; a
 spawn failing with `NotFound` makes it look again next time too.
 `App::reconfigure` replaces it when the setting changes, and when it has

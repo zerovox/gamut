@@ -4,8 +4,8 @@
 | --- | --- |
 | PNG, JPEG, GIF, Radiance HDR, OpenEXR, BMP, netpbm | [`image`](https://crates.io/crates/image) |
 | TIFF | [`tiff`](https://crates.io/crates/tiff) directly |
-| HEIF — HEIC, AVIF | [`libheif-rs`](https://crates.io/crates/libheif-rs), onto the system `libheif`; on a Mac, ImageIO, bound by hand in `decode/heif/macos.rs` |
-| Camera raw — DNG, NEF, CR2, CR3, ARW, RAF, ORF, RW2, PEF and the rest | `decode::raw::ffi`, a hand-written binding onto the system LibRaw |
+| HEIF — HEIC, AVIF | [`libheif-rs`](https://crates.io/crates/libheif-rs), onto the system `libheif`, or on Windows vcpkg's; on a Mac, ImageIO, bound by hand in `decode/heif/macos.rs` |
+| Camera raw — DNG, NEF, CR2, CR3, ARW, RAF, ORF, RW2, PEF and the rest | `decode::raw::ffi`, a hand-written binding onto the system LibRaw, or on Windows vcpkg's |
 | WebP — lossy, lossless, animated | [`image-webp`](https://crates.io/crates/image-webp) directly |
 | GIF's frame count and loop extension | [`gif`](https://crates.io/crates/gif), which `image` already carries |
 | JPEG XL — codestream and container | [`jxl-oxide`](https://crates.io/crates/jxl-oxide) |
@@ -474,7 +474,7 @@ column of a 4:2:0 picture: the crop lands in the right place but its color
 does not. AOM's `kimono.crop.avif`, whose crop starts at row 39, decodes
 15.8 codes on average from the reference PNG beside it, where the same file
 uncropped decodes 3.2 from its own; `heif-dec` gives the same, so the fault
-is the library's and is in the Linux build as it stands.
+is the library's and is in the Linux and Windows builds as they stand.
 
 ### The two readers held to each other
 
@@ -547,7 +547,9 @@ notes and the output parameters, whose layouts move between versions — so
 `raw/shim.c`, three accessors in C, is compiled against the installed
 library's own header by `build.rs` through the `cc` crate, which the
 Wayland crates already build with. The header says where the fields are,
-whatever the version.
+whatever the version. Windows has no installed library: there `build.rs`
+links the one `bin/windows-deps.ps1` built, whose version the script pins —
+see [Windows](windows.md#what-differs-and-why).
 
 Every other decoder is pure Rust or, for HEIF, a crate's binding; this one
 is a binding of its own. It is also the second system library the package

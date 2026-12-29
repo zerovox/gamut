@@ -81,7 +81,7 @@ restored here, and a file restored in Finder is `Refused::Gone` here. A
 process started from a terminal may be refused a look inside `~/.Trash`
 without Full Disk Access; that is reported as a failure naming Put Back, never
 as the file being gone. The tests' trash is a directory laid out by the
-freedesktop specification on both platforms, so that the application's tests
+freedesktop specification on every platform, so that the application's tests
 of deleting and undoing run unchanged and no test touches the user's Trash.
 
 **Monitors are keyed by display id.** The table is keyed by `monitor::key_of`,

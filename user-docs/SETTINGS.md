@@ -7,7 +7,8 @@ which is its own. Neither has to exist.
 ## The configuration file
 
 `~/.config/gamut/config` (under `$XDG_CONFIG_HOME` if you set it) says how the
-window opens every time. It is in the same place on a Mac. `gamut` only reads it: toggling a panel in the window
+window opens every time. It is in the same place on a Mac, and on Windows it is
+`%APPDATA%\gamut\config`. `gamut` only reads it: toggling a panel in the window
 lasts until the window closes and does not change the file.
 
 Each line is `name = value`, and a `#` at the start of a line or after a space
@@ -21,7 +22,9 @@ gamut --print-config > ~/.config/gamut/config
 
 Or press `Ctrl+,` (`⌘,` on a Mac), or **Edit configuration file** at the foot
 of the help popup, which writes that file for you if there is none and opens
-it — see [Editing it from the window](#editing-it-from-the-window).
+it — see [Editing it from the window](#editing-it-from-the-window). That is the
+way to do it on Windows, where PowerShell's `>` may write the file in an
+encoding `gamut` does not read.
 
 Then remove the `#` from any line you want to change. A line you leave
 commented out keeps following the default if a later version changes it. The
@@ -184,6 +187,10 @@ choose in Finder: Get Info on any `.txt` file, then **Open with** and
 **Change All**. `$EDITOR` is not read, since `gamut` started from the Dock
 or Finder never sees it.
 
+On Windows it opens in the program that opens `.txt` files, which you choose
+in Settings, under **Apps** and **Default apps**. `$EDITOR` is not read there
+either.
+
 ### While `gamut` is running
 
 Saving the file puts the keys, the gestures, `open_map_link`,
@@ -195,7 +202,8 @@ them, and `browse_folder` and `max_files` wait for the next start.
 ## The state file
 
 `~/.local/state/gamut/state` (under `$XDG_STATE_HOME` if you set it), or
-`~/Library/Application Support/gamut/state` on a Mac, is where
+`~/Library/Application Support/gamut/state` on a Mac and
+`%LOCALAPPDATA%\gamut\state` on Windows, is where
 `gamut` remembers settings you change by hand: whether the file list was open,
 how wide you dragged it, what the list is sorted by and which way, how far the loupe
 magnifies, how large you made the interface, whether a raw opens as the camera's JPEG,

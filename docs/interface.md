@@ -122,10 +122,11 @@ itself.
 glass: the window's physical pixels to the millimeter over the image's. The
 monitor's side is `monitor::Monitors::density`, keyed by `monitor::key_of` of
 `window.current_monitor()` — on a Mac the screen holding most of the window,
-on Wayland whichever output winit last saw the surface enter — and is kept in
+or on Windows of it, on Wayland whichever output winit last saw the surface
+enter — and is kept in
 *logical* pixels to the millimeter, the platform's logical size over the
 size in millimeters its EDID gives (`wl_output`'s geometry,
-`CGDisplayScreenSize`). `App::surface_density` multiplies that by
+`CGDisplayScreenSize`, `GetDeviceCaps`). `App::surface_density` multiplies that by
 `device_scale`, not by the monitor's own device-over-logical ratio, because
 the zoom is in the window's buffer pixels: under a compositor running 1.6
 without the fractional-scale protocol, the window draws at 2 and is shrunk,
@@ -139,8 +140,9 @@ size to stand as the pixels do (Core Graphics does not say whether it turns
 it with the display), refuses a zero side, pixels that come out more than
 `SQUARE_WITHIN` from square and a density outside `DENSITY_RANGE` — which
 catches the panels that put their aspect ratio, 16 by 9, where their size
-belongs. A Mac with no EDID makes a size up at 72 to the inch;
-`monitor/macos.rs` recognizes that and says nothing instead.
+belongs. A Mac with no EDID makes a size up at 72 to the inch, and Windows one
+at 96; `monitor/macos.rs` and `monitor/windows.rs` recognize that and say
+nothing instead.
 
 The file's density is of its pixels as stored, so it is read through the
 orientation tag and `Current::turn` onto the monitor's axes, and a map shown
@@ -1352,7 +1354,8 @@ map's address takes where the panel shows the hemisphere's letter. The
 button after them at the head of the `Location` section opens
 `settings::map_link` of the `open_map_link` setting — `{lat}` and `{lng}`
 replaced by those numbers to six places — through `openers::browse`, which
-is `xdg-open` on Linux and the workspace's `openURL` on a Mac. It is drawn
+is `xdg-open` on Linux, the workspace's `openURL` on a Mac and `ShellExecute`
+on Windows. It is drawn
 only where the file gave both numbers, so it is never dead. A setting that
 does not name both is refused as it is read: a link with one of them fixed
 would open the same place for every picture.
@@ -2049,7 +2052,9 @@ names no default.
 On a Mac it is the application Launch Services opens `public.plain-text`
 with, and never `EDITOR`: an application started from Finder or the Dock is
 handed none of the shell's environment, so honoring it would make the key
-open a different editor by how the program was started.
+open a different editor by how the program was started. On Windows it is the
+program that opens `.txt`, and `EDITOR` is not read there either, being no
+convention of that desktop's.
 
 ## The configuration read again
 
@@ -2190,8 +2195,8 @@ comes back among the response's results as `choices`, read by
 `freedesktop.rs::choice`. A desktop whose dialog has nowhere to show it
 leaves it out of the answer, and it is taken as unticked. On a Mac it is an
 `NSButton` check box hung on the panel as its accessory view, disclosed so
-that it is not folded away behind an Options button. Either way it comes
-back as `Picked::subfolders`, which `App::picked` keeps in
+that it is not folded away behind an Options button. On Windows it is a check
+button added through `IFileDialogCustomize`. Whichever it is, it comes back as `Picked::subfolders`, which `App::picked` keeps in
 `Trees::include_subfolders` — and the state file, as `include_subfolders`
 — so that the box is put up as it was last left.
 

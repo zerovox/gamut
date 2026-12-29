@@ -192,6 +192,15 @@ layer's extended-range flag and color space itself. Asking for the room never
 switches a Mac's display into another mode, so following the monitor is
 cheap there rather than necessary; see [macOS](macos.md#what-differs-and-why).
 
+On Windows it is DXGI's to say: a monitor whose color space is BT.2100 PQ is
+in HDR mode, and its headroom is its peak over the level its white is set to.
+That level matters twice, since an HDR surface there holds light rather than
+multiples of white: scRGB's 1.0 is 80 nits. `Monitors::white` carries it to
+the compositor, whose last step is to multiply by `Encoding::white_scale` —
+the monitor's white over what the encoding takes 1.0 for, and one everywhere
+else — so the picture's white and the interface's are the desktop's. See
+[Windows](windows.md#what-differs-and-why).
+
 **The tone map** is a curve *added* to fit values above white into a surface
 that stops there: `neutral`, or `none` — which is not a second curve but the
 absence of one, and means whatever the surface does on its own: a clip at

@@ -43,7 +43,8 @@ sans.
 On a Mac the faces are AppKit's: the system font, its bold and the system
 monospace. San Francisco is one variable file, so each face is handed to egui
 with the weight to set on its axis; see [macOS](macos.md#what-differs-and-why).
-The colors are AppKit's too; see below.
+The colors are AppKit's too; see below. On Windows they are Segoe UI, its
+semibold and Consolas, found through DirectWrite.
 
 Each face is handed to egui with one number worked out from its own
 metrics. egui makes a row as tall as ascent, descent and line gap together,
@@ -87,6 +88,13 @@ simply read again on every poll and compared: the interface is retinted
 only when the answer differs. The appearance is the main thread's to ask,
 and the poll runs there; asked from anywhere else — which is every test —
 the read answers nothing and the neutral dark set is used.
+
+On Windows `src/theme/windows.rs` fills the same `System`. Windows gives out
+less of its palette than AppKit does: `UISettings` says whether its
+applications are dark, and what the accent and its shades are, and nothing
+else a window needs. The rest are Fluent's own shades for a light and a dark
+window, written down there. It too is read again on every poll, which costs
+some 60 µs.
 
 The palette is not read literally. Omarchy resolves it through an alias and
 derivation cascade before any consumer sees it — short names, ANSI `color0`

@@ -10,7 +10,7 @@ and `S`, `c` and `C`, `l` and `L`, `n` and `N`.
 
 ## On macOS
 
-The tables below give each key as it is on Linux. On a Mac, the keys that
+The tables below give each key as it is on Linux and on Windows. On a Mac, the keys that
 Linux holds with `Ctrl` or `Alt` are held with `⌘` instead, and a few of
 the shortcuts every Mac program shares are added. Everything not listed here
 is the same on both. Keys are written as a Mac's menus write them: `⌘`
@@ -308,7 +308,8 @@ could not be read, or is too large to thumbnail in the background — over
 about 350 megapixels for an 8-bit RGB PNG, 67 for most other formats — in
 which case opening it makes one. The row's tooltip says which. A
 Mac has no cache that file managers share, so there they are `gamut`'s own,
-under `~/Library/Caches/com.dcervelli.gamut/thumbnails`.
+under `~/Library/Caches/com.dcervelli.gamut/thumbnails`, and nor has Windows,
+where they are under `%LOCALAPPDATA%\gamut\thumbnails`.
 
 ### Opening something else
 
@@ -348,8 +349,8 @@ and the buttons that put it up do nothing more.
 The dialog is the desktop's, asked for through its portal, so it looks and
 behaves as the dialog of every other program on your desk does. A desktop
 without one — no `xdg-desktop-portal` and a backend for it running — cannot
-put one up, and the window says so instead. On a Mac it is the standard open
-dialog.
+put one up, and the window says so instead. On a Mac and on Windows it is the
+standard open dialog.
 
 ### Renaming and deleting
 
@@ -382,7 +383,10 @@ made, it is copied into your home trash instead, which takes as long as the
 copy takes. On a Mac the file goes to Finder's Trash. A file restored there
 with Put Back is no longer one undo can bring back, and if `gamut` is not
 allowed to look inside the Trash, undo says so and names Put Back instead:
-a program started from Terminal may need Full Disk Access for that.
+a program started from Terminal may need Full Disk Access for that. On Windows
+the file goes to the Recycle Bin. A file on another computer's share has no
+Recycle Bin to go to, and is left where it is, since Windows would otherwise
+delete it for good.
 
 `F2` opens a dialog with the name in a field, the part before the extension
 selected so that typing replaces it and keeps the extension. What is wrong
@@ -863,7 +867,7 @@ when there is none, the surface is SDR and highlights are being thrown away
 silence. The
 `HDR` button at the end of the bar is the switch for that room, lit while the
 image is going out with it. On Wayland the compositor says which monitors
-are in HDR mode, and on a Mac the display does; gamut follows: the window gets an HDR surface on a
+are in HDR mode, and on a Mac and on Windows the system does; gamut follows: the window gets an HDR surface on a
 monitor in HDR mode and an SDR one otherwise, and never asks the compositor
 to switch a monitor over — a request some compositors answer by blanking
 every display. On a monitor in HDR mode the button turns the room off and on

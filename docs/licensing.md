@@ -83,3 +83,10 @@ linked statically — that whoever has the program can link it again against a
 changed library — are met by the program's source being this tree, which
 builds against any LibRaw 0.21 or newer. HEIF is decoded by macOS itself on a
 Mac, so no HEVC or AV1 codec travels with it.
+
+A Windows build links more, since there is neither a system library nor a
+system decoder to lean on: LibRaw, with the libjpeg-turbo, JasPer, Little CMS
+and zlib vcpkg builds it over, and libheif, with libde265 and AOM. It also has
+Microsoft's `dxcompiler.dll` beside it, out of the Windows SDK. Nothing is
+released for Windows yet, so none of their texts are gathered anywhere; see
+[Windows](windows.md#not-yet).

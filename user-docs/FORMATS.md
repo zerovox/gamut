@@ -373,6 +373,7 @@ Caveats:
   A file that leaves its color conversion unstated may look a shade
   different from the same file on Linux, since each system fills the gap
   its own way.
+- **On Windows, HEIF support is built in**, and nothing needs installing.
 - **An iPhone's HDR photograph arrives as HDR.** The file carries a gain
   map beside the photograph, in the standard form from iOS 18 on and in
   Apple's own before, and either is read and applied as a JPEG's is — as
@@ -482,7 +483,7 @@ Caveats:
 - **This format needs support installed on the system.** Raw decoding uses
   the system LibRaw library, version 0.21 or newer, and `gamut` will not
   start without it: `libraw-dev` on Debian and Ubuntu, `libraw` on Arch,
-  `brew install libraw` on macOS.
+  `brew install libraw` on macOS. On Windows it is built in.
 - **Developing takes time.** A 24-megapixel frame opens in about half a
   second, a Fujifilm X-Trans frame in one or two. Stepping through a
   directory of raws is a directory of half-second waits. The file chooser's

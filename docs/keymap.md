@@ -121,8 +121,9 @@ with the application borrowed mutably, and an `Rc` clone is a pointer copy.
 `--help` and the manual page are rendered from `Keymap::default()`: they
 describe the program, not one user's file. The tests read `Keymap::table()` and
 `Gestures::table()` instead: the chords and slots the tables themselves give,
-which `default()` is everywhere but a Mac, so that a test naming a chord says
-the same thing on whatever machine runs it.
+which `default()` is everywhere but a Mac — on Windows too, whose own
+shortcuts are held with Ctrl as Linux's are — so that a test naming a chord
+says the same thing on whatever machine runs it.
 
 ### On a Mac
 

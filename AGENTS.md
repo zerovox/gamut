@@ -100,7 +100,8 @@ ui/            lays each frame's interface out with egui; no wgpu or winit impor
   fonts/         the desktop's sans, bold and monospace faces, each with its capitals
                  centered in egui's rows: mod.rs the set egui is given and fontdb's
                  fallback, fontconfig.rs what the Linux desktop names, macos.rs AppKit's
-                 system faces, set on a variable face's weight axis
+                 system faces, set on a variable face's weight axis, windows.rs Segoe UI and
+                 Consolas through DirectWrite
   rect.rs        Rect, the logical-pixel rectangle the panels are placed by
   panel.rs       where a thing floating over the picture goes — fit(), the one placement every
                  panel is fitted by, refused rather than shrunk — area(), the one opening
@@ -195,8 +196,8 @@ ui/            lays each frame's interface out with egui; no wgpu or winit impor
                  picture, and explain_state() says the same in sentences for the tooltip on it
   driven.rs      (tests) the interface driven headless through egui_kittest
 theme/         palette.rs reads Omarchy's colors.toml and resolves its cascade; macos.rs reads AppKit's
-               semantic colors under the appearance in force into a System; mod.rs derives Theme's
-               color roles from either
+               semantic colors under the appearance in force into a System, and windows.rs Fluent's
+               shades and the user's accent into one; mod.rs derives Theme's color roles from either
 view.rs        zoom / pan / fit geometry, pure maths (View, Viewport, Fit); Position is
                the view in space-scale coordinates, where the line a move follows is straight
 motion.rs      a pan or zoom on its way: where the view was shown when it was asked to
@@ -229,36 +230,42 @@ no_replace.rs  rename_no_replace(): a rename that refuses rather than replace wh
                the new name — for a rename, an export's write and the trash alike
 trash/         the desktop's trash: mod.rs Refused; freedesktop.rs the Linux trash by the
                specification — put() moves a file into it and says which Entry it became,
-               restore() moves that entry back — and the tests' on both; macos.rs Finder's
+               restore() moves that entry back — and the tests' everywhere; macos.rs Finder's;
+               windows.rs the Recycle Bin, through the shell
 monitor/       what each monitor is, SDR or HDR, how large in logical pixels, and how many
                of them to the millimeter: mod.rs Monitors, the table the platform fills,
                key_of(), what it is keyed by, and density(), the check every size is
                believed through; wayland.rs the compositor's answer, over a Wayland
                connection of its own; macos.rs NSScreen's and Core Graphics', read on the
-               main thread each time it is asked
+               main thread each time it is asked; windows.rs DXGI's and the display
+               configuration's, read every second on a thread
 clipboard/     putting text or a file: URI on the clipboard, and reading a pasted picture
                off it: mod.rs the types, IMAGE_TYPES and the thread that watches for a
                picture; wayland.rs the selection, held by a process that outlives the window;
-               macos.rs the general pasteboard
+               macos.rs the general pasteboard; windows.rs the Win32 clipboard
 pasted.rs      where a pasted picture is written and what it is called: the
                XDG pictures directory, and a name nothing else holds
 portal/        the desktop's file dialog: mod.rs Pick, which says files or a folder, and
                Picked; freedesktop.rs the file chooser portal, choose() blocking for the
                answer and choose_on_thread() handing it back through the event loop;
-               macos.rs NSOpenPanel, run modally on the main thread
+               macos.rs NSOpenPanel, run modally on the main thread; windows.rs
+               IFileOpenDialog, on a thread of its own
+com.rs         (Windows) COM entered for as long as a value of it lives, for the shell's calls
+console.rs     (Windows) the console a program started from the desktop is given, closed
 dbus.rs        (Linux) the session bus, spoken directly: Value marshaled and unmarshaled by
                signature, and a blocking Connection that calls a method and waits for
                a signal — enough for the portal and nothing more
 openers/       what else on the desktop can open the file on screen, and starting one of
                them: mod.rs MAX_NAME; linux.rs the desktop entries that claim its MIME type,
                found through the desktop's own index and the user's associations;
-               macos.rs Launch Services' applications, through NSWorkspace; and browse(),
+               macos.rs Launch Services' applications, through NSWorkspace; windows.rs the
+               shell's association handlers; and browse(),
                a web address opened in the browser, for the map of where a picture was taken
 measurement.rs whether the user measures paper in inches or millimeters: the locale's
-               territory on Linux, NSLocale on a Mac
+               territory on Linux, NSLocale on a Mac, the locale's setting on Windows
 media.rs       MIME_TYPES: what the desktop calls each extension the decoders read
 clock.rs       a moment as a date and time — UTC, or the zone the system's own
-               compiled zone file says it is in
+               compiled zone file says it is in, or on Windows clock/windows.rs asks for
 menubar.rs     (macOS) the menu bar in AppKit, built from a tree of titles, key equivalents
                and tags: a choice made with the pointer handed back as UserEvent::Menu, a
                key that reached an item handed on to winit's view, the snapshot read as a
@@ -268,7 +275,8 @@ finder.rs      (macOS) the files Launch Services asks the program to open — a 
                they arrive in and handed to the loop as UserEvent::Opened
 xdg.rs         the base directory specification's answers — home, and the cache, configuration
                and data directories — read once for everything that keeps something under
-               them; on a Mac the cache and the state fall back to ~/Library
+               them; on a Mac the cache and the state fall back to ~/Library, and on
+               Windows all of them to AppData
 uri.rs         a path as a file: URI and back, and the percent-encoding under the three spellings
                the tree uses — RFC 3986's for the clipboard and the trash, GLib's for the
                thumbnail cache
@@ -361,7 +369,8 @@ render/        the GPU
                  UiPaint is what egui drew, and the ui-layer pass hands it to egui-wgpu
   adapter.rs     which GPU draws the window: the one with a monitor connected, read from
                  /sys/class/drm, the integrated first among several; WGPU_ADAPTER_NAME and
-                 WGPU_POWER_PREF override it
+                 WGPU_POWER_PREF override it; adapter/windows.rs asks DXGI instead, and for
+                 Direct3D 12 where dxcompiler.dll is beside the program
   color.rs       Color, the sRGB color the interface and the theme speak in
   placement.rs   Placement (where the image lands) and Upscale (the magnification filter)
   upload.rs      texture format choice and the transfer-function LUTs; the "sampled texel is linear" invariant
@@ -373,15 +382,18 @@ render/        the GPU
                  image.wgsl and reduce.wgsl both
 packaging/     what the packages are built from: the Arch PKGBUILD, the Homebrew
                cask (cask.rb), the Mac bundle's Info.plist, the .desktop entry,
-               the icon — the desktop entry's, and macos-icon.svg, the same scene on
-               Apple's grid — and hand-written shell completions
+               the icon — the desktop entry's, macos-icon.svg, the same scene on
+               Apple's grid, and windows-icon.ico, the desktop entry's drawn at each size —
+               the manifest a Windows binary carries, and hand-written shell completions
 bin/           release, pkgbuild-sha which points the PKGBUILD and the cask at a
                published release, bundle which wraps a built binary in Gamut.app — ad hoc
                for this Mac, --sign for any, --dev for one that never stands in for
                the installed program — macos-deps, which builds the static LibRaw a
                signed bundle's binary links (GAMUT_LIBRAW_PREFIX), notarize, which
-               has Apple notarize a signed bundle and zips it, and icon, which
-               draws packaging/'s icon from a model of its scene's light
+               has Apple notarize a signed bundle and zips it, icon, which
+               draws packaging/'s icon from a model of its scene's light,
+               windows-icon.ps1, which makes the .ico from that, and windows-deps.ps1,
+               which builds the static LibRaw and libheif a Windows binary links
 vendor/        crates built from a copy here rather than from crates.io, each through
                Cargo.toml's [patch.crates-io], which says why and until when, and
                each with a VENDORED.md saying where it came from and what changed:
@@ -457,6 +469,7 @@ still agrees with both, so renaming either is editing the constant —
 | A color-space source (a new tag a format carries) | `image/color/` |
 | Someone else's work brought into the tree | say where it came from beside the code that carries it, then one `[[annotations]]` entry in `REUSE.toml`; if its license is new to the tree, its text goes in `LICENSES/` named by SPDX identifier, and the PKGBUILD's `license=()` grows an entry |
 | Something a Mac does differently from Linux | the module's `macos.rs` beside its Linux file, re-exported under the same names from its `mod.rs` — `clipboard/`, `portal/`, `trash/`, `openers/`, `monitor/`, `ui/fonts/`, `theme/` — or a `cfg!` in the one place that differs; a crate only one platform needs goes under its `[target.'cfg(target_os = …)'.dependencies]`, and an AppKit or Foundation class is a feature of `objc2-app-kit` or `objc2-foundation` there. `docs/macos.md` says what each Mac half is and why |
+| Something Windows does differently from Linux | the same, in the module's `windows.rs`; a Win32 or WinRT call is a feature of the `windows` crate under `[target.'cfg(windows)'.dependencies]`. `docs/windows.md` says what each Windows half is and why, and how to build there |
 | A dependency | `Cargo.toml`, then `bin/release` rewrites `THIRD-PARTY-NOTICES`. A license `about.toml` does not accept fails generation: add it there, in priority order, and its text to `LICENSES/`, or take the dependency instead |
 | An upscale filter or tone map | the WGSL function, one arm in `render/shader_codes.rs`, one enum variant with its `label`/`parse`/`next`; a tone map's CPU twin is `ToneMap::apply`, which takes the surface's `Headroom` as the shader arm does |
 | What the histogram's Image section plots for a raw, or what its Develop section says | `image/sensor.rs` for `Sensor` — the `Mosaic` and its `Pattern`, or the `Recovery` for a raw stored three counts a pixel — the levels and the `Development`; `decode/raw.rs::Handle::sensor` reads LibRaw's for a mosaic, before developing, and `raw/linear.rs::Linear::sensor` tallies a Linear Raw's codes in the tile pass; `ui/histogram/stored.rs::Source::image` is what the Image section draws from, `sensor_mark` the pointer's counts, and `ui/histogram/develop.rs` the Develop section — its rows, and `grid` for the photosites; `develop::Shape` is its height |
