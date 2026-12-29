@@ -269,9 +269,16 @@ fn lower_priority() {
     }
 }
 
-/// On Windows, not lowered yet.
+/// On Windows, the thread's background mode, which lowers its CPU priority
+/// and that of its disk reads and its memory together.
 #[cfg(windows)]
-fn lower_priority() {}
+fn lower_priority() {
+    use windows::Win32::System::Threading::{
+        GetCurrentThread, SetThreadPriority, THREAD_MODE_BACKGROUND_BEGIN,
+    };
+    // SAFETY: the handle names the calling thread, and needs no closing.
+    let _ = unsafe { SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN) };
+}
 
 /// The queue: the files whose headers are yet to be read, the files whose
 /// thumbnails are, and every path that has ever been put in it, so that a
