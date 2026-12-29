@@ -68,13 +68,17 @@ fn main() {
 }
 
 /// Puts the icon in the program, under the number `window::with_icon` asks
-/// for it by, which is the one the crate gives it.
+/// for it by, which is the one the crate gives it; and the manifest, which
+/// asks Windows for no console window — see `console.rs`.
 #[cfg(windows)]
 fn embed_resources() {
     const ICON: &str = "packaging/windows-icon.ico";
+    const MANIFEST: &str = "packaging/windows.manifest";
     println!("cargo:rerun-if-changed={ICON}");
+    println!("cargo:rerun-if-changed={MANIFEST}");
     winresource::WindowsResource::new()
         .set_icon(ICON)
+        .set_manifest_file(MANIFEST)
         // Explorer calls a program by its description, which is otherwise
         // the crate's whole sentence.
         .set("FileDescription", env!("CARGO_PKG_NAME"))

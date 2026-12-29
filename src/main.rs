@@ -6,6 +6,8 @@ mod clipboard;
 mod clock;
 #[cfg(windows)]
 mod com;
+#[cfg(windows)]
+mod console;
 #[cfg(target_os = "linux")]
 mod dbus;
 mod exiftool;
@@ -98,6 +100,8 @@ pub(crate) fn report(error: &anyhow::Error) {
 
 fn main() -> ExitCode {
     timing::begin();
+    #[cfg(windows)]
+    console::close_own();
     match run() {
         Ok(code) => code,
         Err(error) => {
