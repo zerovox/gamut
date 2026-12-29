@@ -4,6 +4,8 @@ mod app;
 mod cli;
 mod clipboard;
 mod clock;
+#[cfg(windows)]
+mod com;
 #[cfg(target_os = "linux")]
 mod dbus;
 mod exiftool;
