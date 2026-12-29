@@ -384,7 +384,8 @@ packaging/     what the packages are built from: the Arch PKGBUILD, the Homebrew
                cask (cask.rb), the Mac bundle's Info.plist, the .desktop entry,
                the icon — the desktop entry's, macos-icon.svg, the same scene on
                Apple's grid, and windows-icon.ico, the desktop entry's drawn at each size —
-               the manifest a Windows binary carries, and hand-written shell completions
+               the manifest a Windows binary carries, windows.iss, its installer, and
+               hand-written shell completions
 bin/           release, pkgbuild-sha which points the PKGBUILD and the cask at a
                published release, bundle which wraps a built binary in Gamut.app — ad hoc
                for this Mac, --sign for any, --dev for one that never stands in for
@@ -392,8 +393,10 @@ bin/           release, pkgbuild-sha which points the PKGBUILD and the cask at a
                signed bundle's binary links (GAMUT_LIBRAW_PREFIX), notarize, which
                has Apple notarize a signed bundle and zips it, icon, which
                draws packaging/'s icon from a model of its scene's light,
-               windows-icon.ps1, which makes the .ico from that, and windows-deps.ps1,
-               which builds the static LibRaw and libheif a Windows binary links
+               windows-icon.ps1, which makes the .ico from that, windows-deps.ps1,
+               which builds the static LibRaw and libheif a Windows binary links and
+               fetches the shader compiler it is given, and windows-installer.ps1,
+               which wraps a built binary in the installer packaging/windows.iss describes
 vendor/        crates built from a copy here rather than from crates.io, each through
                Cargo.toml's [patch.crates-io], which says why and until when, and
                each with a VENDORED.md saying where it came from and what changed:

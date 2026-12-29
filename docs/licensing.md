@@ -86,7 +86,12 @@ Mac, so no HEVC or AV1 codec travels with it.
 
 A Windows build links more, since there is neither a system library nor a
 system decoder to lean on: LibRaw, with the libjpeg-turbo, JasPer, Little CMS
-and zlib vcpkg builds it over, and libheif, with libde265 and AOM. It also has
-Microsoft's `dxcompiler.dll` beside it, out of the Windows SDK. Nothing is
-released for Windows yet, so none of their texts are gathered anywhere; see
-[Windows](windows.md#not-yet).
+and zlib vcpkg builds it over, and libheif, with libde265 and AOM. LibRaw's
+terms are met as they are on a Mac, and so are libheif's and libde265's, which
+are under the LGPL 3.0. Beside the program is Microsoft's `dxcompiler.dll`,
+which is LLVM's code and Microsoft's under LLVM's license. vcpkg keeps the
+text of each, and `bin/windows-installer.ps1` puts them in the installer with
+the program's own and `THIRD-PARTY-NOTICES`.
+
+libde265 decodes HEVC, which is patented, and its license is for its
+copyright alone. Whoever releases a Windows build has that to settle first.

@@ -1075,6 +1075,36 @@ mod tests {
         );
     }
 
+    /// The Windows installer is known by `APP_ID`, installs `PROGRAM`, and
+    /// offers it for every file it reads and no other. It takes its version
+    /// from the binary, as the bundle below does.
+    #[test]
+    fn the_installer_offers_the_program_for_what_it_reads() {
+        let script = std::fs::read_to_string(packaging().join("windows.iss"))
+            .expect("the installer's script reads");
+        for line in [
+            format!("AppId={APP_ID}"),
+            format!("#define Program \"{PROGRAM}.exe\""),
+            format!("#define ProgId \"{APP_ID}.image\""),
+        ] {
+            assert!(
+                script.lines().any(|written| written == line),
+                "the installer's script should say {line}"
+            );
+        }
+        let mut offered: Vec<&str> = script
+            .lines()
+            .find_map(|line| {
+                line.strip_prefix("#define Extensions \"")?
+                    .strip_suffix('"')
+            })
+            .expect("the installer's script lists the extensions")
+            .split(' ')
+            .collect();
+        offered.sort_unstable();
+        assert_eq!(offered, crate::image::decode::supported_extensions());
+    }
+
     /// The application bundle's `Info.plist` names the bundle for `APP_ID`,
     /// starts the program `PROGRAM`, and leaves the version to `bin/bundle`,
     /// which takes it from the binary so the two cannot differ.

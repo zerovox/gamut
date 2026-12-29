@@ -2,7 +2,7 @@
 
 The same program on Windows, with the desktop's services spoken to through
 the shell, COM and DXGI. The first half of this page is how to build it there,
-since nothing is packaged for Windows yet; the second is how the platform is
+since nothing is released for Windows yet; the second is how the platform is
 split off and why each Windows half is shaped the way it is, as
 [macOS](macos.md) is for a Mac. What the keys, the files and the paths are for
 a user is in [`user-docs/`](../user-docs/).
@@ -13,9 +13,8 @@ What has to be installed first:
 
 - **Visual Studio 2022 or later**, or its Build Tools alone, with the
   *Desktop development with C++* workload. That brings the MSVC compiler and
-  linker, and the Windows 11 SDK with its resource compiler and
-  `dxcompiler.dll`. Take the newest SDK offered: 10.0.28000 is the one this
-  has been built with.
+  linker, and the Windows 11 SDK with its resource compiler. 10.0.28000 is
+  the SDK this has been built with.
 - **Rust**, through [rustup](https://rustup.rs), whose default toolchain on
   Windows, `x86_64-pc-windows-msvc`, is the one wanted. `Cargo.toml`'s
   `rust-version` is the oldest that builds this.
@@ -30,7 +29,8 @@ cargo build --release
 ```
 
 The first line builds LibRaw and libheif, and what they need, into
-`target\vcpkg`. It takes some eight minutes, needs the network, and is done
+`target\vcpkg`, and fetches Microsoft's shader compiler, `dxcompiler.dll`,
+into it as well. It takes some eight minutes, needs the network, and is done
 once: run again it finds them there and stops, until the script names another
 release. `cargo clean` takes them away with the rest of `target`; the script
 takes the root of another vcpkg to keep them in, and `VCPKG_ROOT` then has to
@@ -38,9 +38,7 @@ name it.
 
 The program is `target\release\gamut.exe`. To put it somewhere else, take
 `dxcompiler.dll` from beside it as well: see [below](#what-differs-and-why).
-It needs nothing more on the machine it was built on. On another it needs the
-[Visual C++ runtime](https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist),
-which it links as every MSVC program does.
+The two need nothing else, on this machine or another.
 
 `exiftool`, which the Raw Data tab runs, is optional:
 
@@ -57,9 +55,11 @@ winget install OliverBetz.ExifTool
   it to a vcpkg of its own. Build from an ordinary prompt, which needs no
   setting up since cargo finds MSVC by itself, or clear it with
   `Remove-Item Env:VCPKG_ROOT`.
-- **`no dxcompiler.dll beside the program`**, a warning: the SDK is not where
-  it installs by default, or its compiler is older than wgpu takes. The
-  program works, without HDR.
+- **`no dxcompiler.dll beside the program`**, a warning: `VCPKG_ROOT` names a
+  vcpkg without the `directx-dxc` port. The program works, without HDR.
+- **`LNK2038: mismatch detected for 'RuntimeLibrary'`**: a `RUSTFLAGS` in the
+  environment replaces the flags `.cargo\config.toml` gives, `crt-static`
+  among them.
 - **`link.exe` not found**: the C++ workload is missing. Git's own `link` is
   not it, if a Git Bash prompt finds that one.
 
@@ -71,10 +71,32 @@ directory of their own, where no `dxcompiler.dll` is put, and so draw with
 Vulkan. To run the GPU's on Direct3D 12, as the window is drawn:
 
 ```powershell
-$env:PATH = "${env:ProgramFiles(x86)}\Windows Kits\10\Redist\D3D\x64;$env:PATH"
+$env:PATH = "$PWD\target\vcpkg\installed\x64-windows-static\bin;$env:PATH"
 $env:WGPU_BACKEND = 'dx12'; $env:WGPU_DX12_COMPILER = 'dxc'; $env:GAMUT_REQUIRE_GPU = '1'
 cargo test render::
 ```
+
+### The installer
+
+```powershell
+winget install JRSoftware.InnoSetup
+powershell -ExecutionPolicy Bypass -File bin\windows-installer.ps1
+```
+
+This wraps the release build in `target\release\gamut-X.Y.Z-x64-setup.exe`,
+which needs nothing on the machine it is taken to. It is not signed, so
+SmartScreen stops it on a machine it was downloaded to until *More info* and
+*Run anyway* are chosen.
+
+`packaging/windows.iss` says what it does: puts the program and
+`dxcompiler.dll` in `%LOCALAPPDATA%\Programs\gamut`, the program on the Start
+menu and the `PATH`, and the licenses of all it holds beside it. It installs
+for the one user, without an administrator; `/ALLUSERS` installs for the
+machine. `/VERYSILENT` asks nothing, and `/TASKS=""` leaves the `PATH` alone.
+It offers the program for every extension the decoders read, in "Open with"
+and in Settings under *Default apps*, and is the default for none until the
+user says so. Uninstalling takes all of that away and leaves the settings and
+the thumbnails.
 
 ## Where the platform is
 
@@ -108,9 +130,10 @@ each API behind a feature so only those named in `Cargo.toml` are built.
 libheif to link, so `bin/windows-deps.ps1` builds both with vcpkg from a
 pinned release, static, and `build.rs` and `libheif-sys` find them through the
 `vcpkg` crate. libheif is built to decode only, with libde265 and AOM: its
-default features bring x265, whose license is the GPL. The triplet is
-`x64-windows-static-md`, static libraries over the shared C runtime, because
-that is the runtime Rust links.
+default features bring x265, whose license is the GPL. The C runtime is linked
+in as well, by `crt-static` in `.cargo/config.toml` and the triplet
+`x64-windows-static` to match, since MSVC's is a DLL that comes with Visual
+Studio and not with Windows.
 
 **The window is drawn with Direct3D 12, and `dxcompiler.dll` goes beside the
 program.** Direct3D offers an HDR surface for any window, whatever mode its
@@ -118,7 +141,10 @@ monitor is in, so one carried to an HDR monitor can follow. Vulkan leaves that
 to the driver, and NVIDIA's and Intel's offer none on a monitor in SDR mode.
 The shader compiler that Windows comes with, which wgpu would
 otherwise use, fails with an internal error on `image.wgsl` and leaves the
-picture undrawn, so the build copies its successor out of the SDK.
+picture undrawn, so the build puts its successor there. That is Microsoft's
+own release of it, which vcpkg fetches, rather than the copy in the Windows
+SDK, so that every build has the same one, under an open license, and it is
+never older than wgpu takes.
 `render/adapter/windows.rs` asks for it by its whole path, and where it is not
 there draws with Vulkan, which has no need of it. The GPU is one with a
 monitor on it, which DXGI knows; `adapter::choose` says why that matters.
@@ -192,15 +218,10 @@ hand after `bin/icon`; it draws with Edge, so that it needs nothing installed.
 
 ## Not yet
 
-- There is no installer or built program to download, and nothing registers
-  the program for the image types, so Explorer's "Open with" does not offer it
-  until it is pointed at the program once.
-- `THIRD-PARTY-NOTICES` covers the crates of the platforms that are released.
-  A Windows release would need `about.toml` to name its target, and the
-  notices of what else a Windows build carries, which is in
-  [licensing](licensing.md#what-a-mac-release-carries).
-- Only x64 has been built. `build.rs` knows where the SDK keeps the ARM64
-  shader compiler, but `bin/windows-deps.ps1` names an x64 triplet.
+- There is no built program to download. The installer is neither signed nor
+  made by the release workflow, and it is not in winget.
+- Only x64 has been built: `bin/windows-deps.ps1` names an x64 triplet, and
+  the installer an x64 program.
 - The colors are Fluent's light and dark. A high-contrast theme is not read.
 - HDR output follows the monitor's mode, headroom and white in code that has
   not been seen on a monitor in HDR mode.
