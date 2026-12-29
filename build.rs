@@ -110,12 +110,38 @@ fn place_shader_compiler() -> Result<(), Box<dyn std::error::Error>> {
         .and_then(|build| build.parent())
         .ok_or("OUT_DIR is not laid out as expected")?
         .join(NAME);
-    let there = std::fs::metadata(&from).map_err(|error| format!("{}: {error}", from.display()))?;
+    let compiler = std::fs::read(&from).map_err(|error| format!("{}: {error}", from.display()))?;
+    // The oldest wgpu takes: Windows runs none of the shaders of one before
+    // it without a second library to sign them.
+    let version = file_version(&compiler).ok_or("dxcompiler.dll carries no version")?;
+    if version < [1, 8, 2502] {
+        // Left by an earlier build, it would be found all the same.
+        let _ = std::fs::remove_file(&to);
+        let [major, minor, build] = version;
+        return Err(format!(
+            "the Windows SDK's is {major}.{minor}.{build}, and 1.8.2502 is the oldest that will do"
+        )
+        .into());
+    }
     // One already there may be in use by a program that is running.
-    if !std::fs::metadata(&to).is_ok_and(|kept| kept.len() == there.len()) {
-        std::fs::copy(&from, &to)?;
+    if !std::fs::read(&to).is_ok_and(|kept| kept == compiler) {
+        std::fs::write(&to, compiler)?;
     }
     Ok(())
+}
+
+/// The version a Windows binary says it is, the first three numbers of it:
+/// they follow a signature, and the version of the structure they are in.
+#[cfg(windows)]
+fn file_version(binary: &[u8]) -> Option<[u16; 3]> {
+    const SIGNATURE: [u8; 4] = 0xfeef_04bd_u32.to_le_bytes();
+    let at = binary.windows(4).position(|four| four == SIGNATURE)?;
+    let number = |offset: usize| {
+        let two = binary.get(at + offset..at + offset + 2)?;
+        Some(u16::from_le_bytes(two.try_into().ok()?))
+    };
+    // Each half of the version has its lower number first.
+    Some([number(10)?, number(8)?, number(14)?])
 }
 
 /// Prints the lines that link vcpkg's LibRaw, and says where its header is.
