@@ -13,10 +13,14 @@
 //! kernel's `/sys/dev/char` resolves to a card — and, where the compositor
 //! does not say (X11, or a compositor without version 4 of the protocol),
 //! the one whose card has a monitor connected, read from the kernel's DRM
-//! directory, the integrated GPU first where there are several.
+//! directory, the integrated GPU first where there are several. On Windows
+//! it is likewise one with a monitor on it, which DXGI says.
 //!
 //! `WGPU_ADAPTER_NAME` (a case-insensitive part of the adapter's name) and
 //! `WGPU_POWER_PREF` (`low`, `high` or `none`) override the choice.
+
+#[cfg(windows)]
+mod windows;
 
 use std::path::Path;
 
@@ -30,6 +34,21 @@ pub(crate) struct Card {
     pub bus: Option<String>,
     pub vendor: u32,
     pub device: u32,
+}
+
+/// What the GPUs are reached through.
+///
+/// `..._from_env` reads `WGPU_BACKEND`, `WGPU_DEBUG`, `WGPU_VALIDATION` and
+/// `WGPU_GPU_BASED_VALIDATION` from the environment. They select the backend
+/// and toggle the driver's validation layers — the user's to set, but named
+/// here so the configuration is not invisible. [`choose`] reads
+/// `WGPU_ADAPTER_NAME` and `WGPU_POWER_PREF`.
+pub(crate) fn instance() -> wgpu::Instance {
+    #[cfg_attr(not(windows), allow(unused_mut))]
+    let mut asked = wgpu::InstanceDescriptor::new_without_display_handle_from_env();
+    #[cfg(windows)]
+    windows::prefer(&mut asked);
+    wgpu::Instance::new(asked)
 }
 
 /// The adapter to draw `surface` with. `main_device` is the device node the
@@ -50,15 +69,19 @@ pub(crate) fn choose(
     if let Some(preference) = wgpu::PowerPreference::from_env() {
         return request(instance, surface, preference);
     }
-    // Only Linux has the kernel's DRM directory; elsewhere the power
-    // preference alone chooses.
+    // Only Linux has the kernel's DRM directory, and only Windows DXGI; on a
+    // Mac the power preference alone chooses.
     let (main, cards) = if cfg!(target_os = "linux") {
         (
             main_device.and_then(|device| rendering(Path::new("/sys/dev/char"), device)),
             displaying(Path::new("/sys/class/drm")),
         )
     } else {
-        (None, Vec::new())
+        #[cfg(windows)]
+        let cards = windows::displaying();
+        #[cfg(not(windows))]
+        let cards = Vec::new();
+        (None, cards)
     };
     if main.is_some() || !cards.is_empty() {
         let mut adapters = supporting(instance, surface);

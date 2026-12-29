@@ -33,6 +33,9 @@
 //! those of what LibRaw is itself built on among them. It cannot say what
 //! version it found; the script pins one, and the check at run time holds
 //! there as it does everywhere.
+//!
+//! And there the compiler Direct3D's shaders go through is put beside the
+//! program, out of the Windows SDK: see `render/adapter/windows.rs`.
 
 use std::path::PathBuf;
 
@@ -51,6 +54,45 @@ fn main() {
         // machine code beside the bytecode whichever order the two are in.
         .flag_if_supported("-ffat-lto-objects")
         .compile("gamut_libraw_shim");
+    #[cfg(windows)]
+    if let Err(error) = place_shader_compiler() {
+        println!(
+            "cargo:warning=no dxcompiler.dll beside the program, which will draw with Vulkan and \
+             without HDR: {error}"
+        );
+    }
+}
+
+/// Copies `dxcompiler.dll` from the Windows SDK to where the program is
+/// built, which is the directory `OUT_DIR`'s `build` is in.
+#[cfg(windows)]
+fn place_shader_compiler() -> Result<(), Box<dyn std::error::Error>> {
+    const NAME: &str = "dxcompiler.dll";
+    println!("cargo:rerun-if-env-changed=WindowsSdkDir");
+    // Set in a developer prompt; elsewhere the SDK is where it installs.
+    let sdk = match std::env::var_os("WindowsSdkDir") {
+        Some(sdk) => PathBuf::from(sdk),
+        None => PathBuf::from(std::env::var("ProgramFiles(x86)")?).join("Windows Kits/10"),
+    };
+    let machine = match std::env::var("CARGO_CFG_TARGET_ARCH")?.as_str() {
+        "aarch64" => "arm64",
+        _ => "x64",
+    };
+    let from = sdk.join("Redist/D3D").join(machine).join(NAME);
+    println!("cargo:rerun-if-changed={}", from.display());
+    let out = PathBuf::from(std::env::var("OUT_DIR")?);
+    let to = out
+        .ancestors()
+        .find(|dir| dir.ends_with("build"))
+        .and_then(|build| build.parent())
+        .ok_or("OUT_DIR is not laid out as expected")?
+        .join(NAME);
+    let there = std::fs::metadata(&from).map_err(|error| format!("{}: {error}", from.display()))?;
+    // One already there may be in use by a program that is running.
+    if !std::fs::metadata(&to).is_ok_and(|kept| kept.len() == there.len()) {
+        std::fs::copy(&from, &to)?;
+    }
+    Ok(())
 }
 
 /// Prints the lines that link vcpkg's LibRaw, and says where its header is.

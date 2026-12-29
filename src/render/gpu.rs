@@ -240,8 +240,7 @@ pub(crate) struct TestContext {
 
 #[cfg(test)]
 fn open_test_context() -> Option<TestContext> {
-    let instance =
-        wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle_from_env());
+    let instance = super::adapter::instance();
     let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
         power_preference: wgpu::PowerPreference::HighPerformance,
         ..Default::default()

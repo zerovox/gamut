@@ -181,13 +181,7 @@ impl Renderer {
         let size = window.inner_size();
         let (width, height) = (size.width.max(1), size.height.max(1));
 
-        // `..._from_env` reads `WGPU_BACKEND`, `WGPU_DEBUG`, `WGPU_VALIDATION`
-        // and `WGPU_GPU_BASED_VALIDATION` from the environment. They select
-        // the backend and toggle the driver's validation layers — the user's
-        // to set, but named here so the configuration is not invisible.
-        // `adapter::choose` reads `WGPU_ADAPTER_NAME` and `WGPU_POWER_PREF`.
-        let instance =
-            wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle_from_env());
+        let instance = adapter::instance();
         let surface = instance
             .create_surface(window.clone())
             .context("creating a drawing surface for the window")?;
