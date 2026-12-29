@@ -19,6 +19,10 @@
 //! so a moment past the end of the table keeps the offset the table left off
 //! at. The tables distributions ship run to 2037.
 //!
+//! That is on Linux and a Mac. Windows keeps no such file and is asked for
+//! the answer itself, in `clock/windows.rs`; its zone is the system's,
+//! whatever `TZ` says.
+//!
 //! A zone that cannot be read at all leaves the offset at zero, which is to
 //! say local time falls back to UTC rather than to a guess.
 //!
@@ -30,8 +34,14 @@
 //! between calls is honored; a zone file rewritten under the same name
 //! during a run is not, since nothing rewrites one.
 
+#[cfg(windows)]
+mod windows;
+
+#[cfg(not(windows))]
 use std::collections::HashMap;
+#[cfg(not(windows))]
 use std::path::PathBuf;
+#[cfg(not(windows))]
 use std::sync::{LazyLock, Mutex, PoisonError};
 use std::time::SystemTime;
 
@@ -194,12 +204,19 @@ fn civil_from_days(days: i64) -> (i64, u32, u32) {
 
 /// The zones read so far, by the file each was read from: the table, or
 /// `None` for a file that was not one, which is not read again either.
+#[cfg(not(windows))]
 static ZONES: LazyLock<Mutex<HashMap<PathBuf, Option<Zone>>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
 /// How far ahead of UTC this machine's clock was at `at`, in seconds. Zero
 /// where there is no zone to be read, which leaves local time reading as UTC
 /// rather than as a guess.
+#[cfg(windows)]
+fn offset_at(at: i64) -> i64 {
+    windows::offset_at(at).unwrap_or(0)
+}
+
+#[cfg(not(windows))]
 fn offset_at(at: i64) -> i64 {
     let path = zone_file();
     let mut zones = ZONES.lock().unwrap_or_else(PoisonError::into_inner);
@@ -220,6 +237,7 @@ fn offset_at(at: i64) -> i64 {
 /// does not undertake to parse falls back to the system's zone rather than
 /// to something invented. A name that could climb out of the zone directory
 /// is refused for the same reason any path from the environment is.
+#[cfg(not(windows))]
 fn zone_file() -> PathBuf {
     const SYSTEM: &str = "/etc/localtime";
     const ZONES: &str = "/usr/share/zoneinfo";
@@ -275,6 +293,7 @@ impl Zone {
     /// The transitions are in order, so the one in force is the last that
     /// has already happened. Before the first — or in a zone that has never
     /// changed offset — the file's own answer is its first standard type.
+    #[cfg_attr(windows, allow(dead_code))]
     fn offset_at(&self, at: i64) -> Option<i64> {
         let past = self.transitions.partition_point(|&when| when <= at);
         let kind = match past.checked_sub(1) {
@@ -289,6 +308,7 @@ impl Zone {
 /// cannot make sense of. Every read is bounds-checked against the length
 /// actually there rather than against the counts the file claims, since the
 /// counts are as much a part of the file as the data.
+#[cfg_attr(windows, allow(dead_code))]
 fn zone(bytes: &[u8]) -> Option<Zone> {
     let mut reader = Reader { bytes, at: 0 };
     let counts = header(&mut reader)?;
@@ -597,6 +617,7 @@ mod tests {
     /// The zone kept from the first call answers as a fresh read of the file
     /// does, and keeps answering so: the cache changes where the table lives,
     /// not what it says.
+    #[cfg(not(windows))]
     #[test]
     fn the_kept_zone_answers_as_a_fresh_read_does() {
         let path = zone_file();
