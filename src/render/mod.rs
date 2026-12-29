@@ -104,6 +104,9 @@ pub struct Scene<'a> {
     /// Whether the surface has room above white — see [`Headroom`] — which
     /// chooses the curve and what the marks count as clipped.
     pub headroom: Headroom,
+    /// How bright the monitor's white is, in nits, where the surface has to
+    /// be told — see [`Monitors::white`](crate::monitor::Monitors::white).
+    pub white: Option<f32>,
 }
 
 /// One pass of egui's interface, tessellated and ready to draw: the

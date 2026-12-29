@@ -214,7 +214,7 @@ block2 = "0.6.2"
 # What `#[implement]` in `windows` writes its code against, for the object the
 # Recycle Bin tells where it put a file.
 windows-core = "0.62.2"
-windows = { version = "0.62.2", features = ["UI_ViewManagement", "Win32_Graphics_DirectWrite", "Win32_Graphics_Gdi", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_System_Ole", "Win32_System_Registry", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_UI_WindowsAndMessaging"] }
+windows = { version = "0.62.2", features = ["UI_ViewManagement", "Win32_Devices_Display", "Win32_Graphics_DirectWrite", "Win32_Graphics_Dxgi_Common", "Win32_Graphics_Gdi", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_System_Ole", "Win32_System_Registry", "Win32_UI_HiDpi", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_UI_WindowsAndMessaging"] }
 
 [build-dependencies]
 # Compiles `raw/shim.c`, the three accessors into LibRaw's data that its C

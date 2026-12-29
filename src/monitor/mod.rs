@@ -89,6 +89,9 @@ pub(super) struct Table {
     /// The room above white each monitor has, where it has said: its peak
     /// over its reference white.
     pub(super) headrooms: HashMap<String, f32>,
+    /// How bright each monitor's white is, in nits, where a surface with
+    /// headroom has to say so itself: on Windows, for a monitor in HDR mode.
+    pub(super) whites: HashMap<String, f32>,
     pub(super) rooms: Vec<Room>,
     /// Each monitor's size and model, where its logical size is known.
     pub(super) screens: HashMap<String, Screen>,
@@ -126,7 +129,7 @@ impl Screen {
 /// `make` and `model` as one word: what a monitor's size measured by hand is
 /// kept against. Anything but a letter, a digit, `.` and `-` becomes `-`.
 /// `None` where neither says anything.
-#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+#[cfg_attr(target_os = "macos", allow(dead_code))]
 pub(super) fn model_word(make: &str, model: &str) -> Option<String> {
     let said = format!("{} {}", make.trim(), model.trim());
     let said = said.trim();
@@ -211,6 +214,16 @@ impl Monitors {
     /// `None` for a monitor that has not said, and 1 for one in SDR mode.
     pub fn headroom(&self, name: &str) -> Option<f32> {
         self.read()?.headrooms.get(name).copied()
+    }
+
+    /// How bright the white of the monitor called `name` is, in nits, where
+    /// what a surface with headroom holds is light and not a multiple of the
+    /// monitor's white. That is Windows, where the compositor mixes in
+    /// light and leaves it to each window to be as bright as the rest of the
+    /// desktop. `None` everywhere else, and for a monitor in SDR mode, whose
+    /// white Windows takes such a surface's 1.0 for.
+    pub fn white(&self, name: &str) -> Option<f32> {
+        self.read()?.whites.get(name).copied()
     }
 
     /// The size and model of the monitor [`key_of`] calls `name`. `None`

@@ -116,8 +116,9 @@ impl Composite {
     /// is the loupe's, where it shows inside the circle alone, since the
     /// magnified image runs far past it. `gray` is whether the image on
     /// screen has one channel, which is what decides whether the false color
-    /// is on it. Of the scene, this reads the display state, the backdrop
-    /// and the headroom; of the output, only how it is encoded.
+    /// is on it. Of the scene, this reads the display state, the backdrop,
+    /// the headroom and the monitor's white; of the output, only how it is
+    /// encoded.
     pub fn prepare(
         &mut self,
         queue: &wgpu::Queue,
@@ -132,6 +133,7 @@ impl Composite {
             backdrop,
             scale,
             headroom,
+            white,
             ..
         } = *scene;
         // Which curve, and into what room, is the display's to say — a
@@ -167,7 +169,7 @@ impl Composite {
         let params = Params {
             tone_map,
             encoding: shader_codes::encoding(output.encoding),
-            white_scale: 1.0,
+            white_scale: output.encoding.white_scale(white),
             checker: (backdrop.square * scale).max(1.0),
             base: backdrop.base.to_linear(),
             alternate: backdrop.alternate.to_linear(),

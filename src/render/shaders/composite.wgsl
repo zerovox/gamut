@@ -8,7 +8,9 @@ struct Params {
     tone_map: u32,     // 0 clip, 1 neutral, 2 none
     encoding: u32,     // 0 sRGB surface (hardware encodes), 1 scRGB linear, 2 PQ
     // Global output gain, applied after compositing. 1.0 means "1.0 is SDR
-    // reference white", which is what both sRGB and scRGB want.
+    // reference white", which is what sRGB wants, and scRGB wherever the
+    // compositor takes it for that. Windows takes scRGB for light, and the
+    // gain is then what makes white as bright as the monitor's.
     white_scale: f32,
     // Side of one checkerboard square, in surface pixels.
     checker: f32,

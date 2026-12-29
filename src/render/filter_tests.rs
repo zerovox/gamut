@@ -956,6 +956,7 @@ fn the_compositor_clears_the_glass_past_the_pictures_edge() {
             square: 8.0,
         },
         headroom: Headroom::None,
+        white: None,
     };
     composite.prepare(
         &gpu.queue,
@@ -1608,6 +1609,7 @@ fn composited(
     gray: bool,
     headroom: Headroom,
     encoding: Encoding,
+    white: Option<f32>,
 ) -> Vec<[f32; 4]> {
     let width = colors.len() as u32;
     let halves: Vec<u8> = colors
@@ -1657,6 +1659,7 @@ fn composited(
             square: 8.0,
         },
         headroom,
+        white,
     };
     composite.prepare(&gpu.queue, &scene, gray, &output, [None, None], None);
     render_to(gpu, [width, 1], |encoder, view| {
@@ -1712,6 +1715,7 @@ fn the_tone_curve_on_the_device_is_the_readouts() {
             gray,
             headroom,
             Encoding::ScRgbLinear,
+            None,
         );
         let (curve, room) = display.curve_on(gray, headroom);
         for (color, got) in colors.iter().zip(&pixels) {
@@ -1739,7 +1743,15 @@ fn the_pq_encoding_on_the_device_is_the_transfers() {
         .map(|index| [index as f32 / 63.0 * 2.0; 3])
         .collect();
     let display = Display::default();
-    let pixels = composited(gpu, &colors, &display, false, Headroom::Above, Encoding::Pq);
+    let pixels = composited(
+        gpu,
+        &colors,
+        &display,
+        false,
+        Headroom::Above,
+        Encoding::Pq,
+        None,
+    );
     for (color, got) in colors.iter().zip(&pixels) {
         let expected = Transfer::Pq.to_encoded(color[0]);
         for (channel, got) in got[..3].iter().enumerate() {
@@ -1810,4 +1822,30 @@ fn the_thumbnail_is_drawn_over_the_glass() {
     // dark texel; inside the glass alone, the glass.
     assert_eq!(at(&pixels, 64, 12, 52), 1.0);
     assert_eq!(at(&pixels, 64, 20, 44), 0.0);
+}
+
+/// On a surface that holds light, white comes out as bright as the
+/// monitor's own, whichever way the light is written; and an sRGB surface,
+/// whose white is the monitor's already, is left alone.
+#[test]
+fn white_is_as_bright_as_the_monitor_s_where_the_surface_holds_light() {
+    let Some(gpu) = gpu::test_context() else {
+        return;
+    };
+    let nits = 240.0;
+    let white = |encoding| {
+        composited(
+            gpu,
+            &[[1.0; 3]],
+            &Display::default(),
+            false,
+            Headroom::Above,
+            encoding,
+            Some(nits),
+        )[0][0]
+    };
+    assert!(close(white(Encoding::ScRgbLinear), nits / 80.0, 1e-3));
+    let encoded = Transfer::Pq.to_encoded(nits / 203.0);
+    assert!(close(white(Encoding::Pq), encoded, 2e-3));
+    assert!(close(white(Encoding::Srgb), 1.0, 1e-3));
 }

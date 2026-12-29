@@ -332,12 +332,14 @@ const SIZING_GRACE: Duration = Duration::from_secs(1);
 /// `mode` that of the monitor the window is on as last read — `None` until
 /// the window has landed on one, and for good where nothing says — and
 /// `headroom` its room above white, its peak over its white, read with the
-/// mode: what a gain map's lift is weighed against on an HDR surface.
+/// mode: what a gain map's lift is weighed against on an HDR surface. And
+/// `white` is how bright its white is, where the surface has to be told.
 struct Output {
     asked: HdrPreference,
     monitors: Option<Monitors>,
     mode: Option<Mode>,
     headroom: Option<f32>,
+    white: Option<f32>,
 }
 
 /// How the window is sized to the picture. `header` is what the header
@@ -719,6 +721,7 @@ impl App {
                 monitors,
                 mode: None,
                 headroom: None,
+                white: None,
             },
             sizing: Sizing {
                 header: size,
@@ -1485,11 +1488,16 @@ impl App {
         let name = self.monitor_name();
         let mode = name.as_deref().and_then(|name| monitors.mode(name));
         let headroom = name.as_deref().and_then(|name| monitors.headroom(name));
-        if mode == self.output.mode && headroom == self.output.headroom {
+        let white = name.as_deref().and_then(|name| monitors.white(name));
+        if mode == self.output.mode
+            && headroom == self.output.headroom
+            && white == self.output.white
+        {
             return Effect::Nothing;
         }
         let before = self.headroom();
         self.output.headroom = headroom;
+        self.output.white = white;
         // Worth a line, since it is what lights the switch or kills it; the
         // room above white alone can move by the moment on a Mac, and is not.
         if let (Some(name), Some(mode)) = (&name, mode)
@@ -3467,6 +3475,7 @@ impl App {
             scale: device_scale,
             backdrop,
             headroom,
+            white: self.output.white,
         };
         match shown.renderer.render(scene, textures) {
             Ok(()) => self.reported_error = false,

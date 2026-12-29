@@ -47,6 +47,21 @@ pub enum Encoding {
     Pq,
 }
 
+impl Encoding {
+    /// What a value of 1.0 is multiplied by to come out as bright as a
+    /// monitor's `white`, in nits, on a surface that holds light: over
+    /// scRGB's own 80, or the 203 the shader's PQ curve takes for reference
+    /// white. Nothing where no white is given, and never on an sRGB surface,
+    /// whose 1.0 is the monitor's white whatever that is.
+    pub fn white_scale(self, white: Option<f32>) -> f32 {
+        match (self, white) {
+            (Encoding::Srgb, _) | (_, None) => 1.0,
+            (Encoding::ScRgbLinear, Some(white)) => white / 80.0,
+            (Encoding::Pq, Some(white)) => white / 203.0,
+        }
+    }
+}
+
 /// The surface configuration, and the encoding the composite shader must
 /// apply to match it.
 #[derive(Clone, Copy, Debug)]
