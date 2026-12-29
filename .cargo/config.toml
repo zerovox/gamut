@@ -1,0 +1,5 @@
+# Where a Windows build finds LibRaw and libheif: the vcpkg root that
+# `bin/windows-deps.ps1` makes. Read by `build.rs` and by `libheif-sys`, and by
+# nothing on the other platforms. A VCPKG_ROOT already in the environment wins.
+[env]
+VCPKG_ROOT = { value = "target/vcpkg", relative = true }

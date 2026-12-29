@@ -33,6 +33,11 @@ mod macos;
 #[cfg(target_os = "macos")]
 use self::macos::Desktop;
 
+#[cfg(windows)]
+mod windows;
+#[cfg(windows)]
+use self::windows::Desktop;
+
 /// The bold sans, for the one thing in the window set bold: the file's
 /// name. egui's own families are the proportional and the monospace face,
 /// so a weight is a family of its own, named here.

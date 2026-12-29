@@ -4,8 +4,7 @@
 //! and the thumbnail cache keeps GLib's, since agreeing with GLib is what
 //! keys the cache.
 
-use std::ffi::OsString;
-use std::os::unix::ffi::{OsStrExt, OsStringExt};
+use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
@@ -27,6 +26,47 @@ pub fn percent_encoded(bytes: &[u8], keep: impl Fn(u8) -> bool) -> String {
     out
 }
 
+/// `path` as a `file:` URI's path, before any of it is escaped: on Unix the
+/// path itself.
+#[cfg(unix)]
+pub fn path_bytes(path: &Path) -> Cow<'_, [u8]> {
+    use std::os::unix::ffi::OsStrExt;
+    Cow::Borrowed(path.as_os_str().as_bytes())
+}
+
+/// On Windows, with `/` for its separators and one ahead of the drive:
+/// `/C:/Users/me/a.png`. A path on a server keeps the two slashes it starts
+/// with, and so has no host in its URI but four slashes: `file:////server/…`.
+#[cfg(windows)]
+pub fn path_bytes(path: &Path) -> Cow<'_, [u8]> {
+    let mut bytes = path.as_os_str().as_encoded_bytes().to_vec();
+    for byte in &mut bytes {
+        if *byte == b'\\' {
+            *byte = b'/';
+        }
+    }
+    if bytes.first() != Some(&b'/') {
+        bytes.insert(0, b'/');
+    }
+    Cow::Owned(bytes)
+}
+
+/// The path that [`path_bytes`] makes `bytes` of.
+#[cfg(unix)]
+fn path_from_bytes(bytes: Vec<u8>) -> Result<PathBuf> {
+    use std::os::unix::ffi::OsStringExt;
+    Ok(PathBuf::from(std::ffi::OsString::from_vec(bytes)))
+}
+
+#[cfg(windows)]
+fn path_from_bytes(bytes: Vec<u8>) -> Result<PathBuf> {
+    let text = String::from_utf8(bytes).context("a path that is not Unicode")?;
+    let drive = text
+        .strip_prefix('/')
+        .filter(|rest| rest.as_bytes().get(1) == Some(&b':'));
+    Ok(PathBuf::from(drive.unwrap_or(&text).replace('/', "\\")))
+}
+
 /// RFC 3986's unreserved set, and the separator: what a path keeps bare.
 pub fn unreserved(byte: u8) -> bool {
     byte.is_ascii_alphanumeric() || b"-._~/".contains(&byte)
@@ -35,10 +75,7 @@ pub fn unreserved(byte: u8) -> bool {
 /// `path` as a `file:` URI under RFC 3986. `path` must be absolute.
 pub fn file(path: &Path) -> String {
     debug_assert!(path.is_absolute(), "a file URI needs an absolute path");
-    format!(
-        "file://{}",
-        percent_encoded(path.as_os_str().as_bytes(), unreserved)
-    )
+    format!("file://{}", percent_encoded(&path_bytes(path), unreserved))
 }
 
 /// The local path a `file:` URI names, its percent-escapes undone into the
@@ -83,12 +120,11 @@ pub fn path_from_uri(uri: &str) -> Result<PathBuf> {
     if decoded.first() != Some(&b'/') {
         bail!("{uri} is not an absolute path");
     }
-    Ok(PathBuf::from(OsString::from_vec(decoded)))
+    path_from_bytes(decoded)
 }
 
 #[cfg(test)]
 mod tests {
-    use std::ffi::OsStr;
     use std::path::PathBuf;
 
     use super::*;
@@ -96,6 +132,7 @@ mod tests {
     /// What the unreserved set leaves bare stays bare, and everything else
     /// — a space, a non-ASCII byte, a reserved character — is encoded as
     /// two upper-case hex digits.
+    #[cfg(unix)]
     #[test]
     fn everything_outside_the_kept_set_is_percent_encoded() {
         assert_eq!(
@@ -112,6 +149,7 @@ mod tests {
         );
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_plain_path_needs_no_escaping() {
         assert_eq!(
@@ -122,6 +160,7 @@ mod tests {
 
     /// Spaces, the reserved characters and anything above ASCII, all of which
     /// a reader would otherwise take for punctuation of the URI itself.
+    #[cfg(unix)]
     #[test]
     fn everything_else_is_percent_encoded() {
         assert_eq!(
@@ -136,15 +175,18 @@ mod tests {
 
     /// A name the filesystem allows and UTF-8 does not still names a file,
     /// and still has to reach the other program.
+    #[cfg(unix)]
     #[test]
     fn a_name_that_is_not_utf8_survives() {
-        let path = PathBuf::from(OsStr::from_bytes(b"/tmp/\xff.png"));
+        use std::os::unix::ffi::OsStrExt;
+        let path = PathBuf::from(std::ffi::OsStr::from_bytes(b"/tmp/\xff.png"));
         assert_eq!(file(&path), "file:///tmp/%FF.png");
     }
 
     /// The URI a file dialog hands back is the path with its awkward bytes
     /// escaped — a space, a non-ASCII letter — and comes back as the path.
     /// The round trip through the clipboard's encoder is exact.
+    #[cfg(unix)]
     #[test]
     fn a_file_uri_becomes_its_path() {
         assert_eq!(
@@ -161,6 +203,27 @@ mod tests {
         );
         let odd = PathBuf::from("/tmp/caf\u{e9} 100%.png");
         assert_eq!(path_from_uri(&file(&odd)).unwrap(), odd);
+    }
+
+    /// On Windows a drive has a slash ahead of it in the URI and none in the
+    /// path, the separators are turned both ways, and a path on a server
+    /// comes back as one.
+    #[cfg(windows)]
+    #[test]
+    fn a_drive_and_a_server_make_the_round_trip() {
+        let photo = PathBuf::from("C:\\Users\\me\\my photos\\caf\u{e9} 100%.png");
+        assert_eq!(
+            file(&photo),
+            "file:///C%3A/Users/me/my%20photos/caf%C3%A9%20100%25.png"
+        );
+        assert_eq!(path_from_uri(&file(&photo)).unwrap(), photo);
+        assert_eq!(
+            path_from_uri("file:///C:/Users/me/a.png").unwrap(),
+            PathBuf::from(r"C:\Users\me\a.png")
+        );
+        let shared = PathBuf::from(r"\\server\photos\a.png");
+        assert_eq!(file(&shared), "file:////server/photos/a.png");
+        assert_eq!(path_from_uri(&file(&shared)).unwrap(), shared);
     }
 
     /// Anything that is not a local file is refused rather than guessed at.

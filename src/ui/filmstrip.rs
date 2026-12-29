@@ -788,7 +788,10 @@ fn file(
         let value = match pass.input.order.sort {
             // A folder keeps its last part, the one its files are in.
             Sort::Path => {
-                let last = value.rsplit('/').next().unwrap_or_default();
+                let last = value
+                    .rsplit(std::path::is_separator)
+                    .next()
+                    .unwrap_or_default();
                 cut_middle(ui, "", &value, last.chars().count() + 1, &font, room)
             }
             _ => value,

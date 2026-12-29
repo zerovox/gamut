@@ -183,7 +183,8 @@ wl-clipboard-rs = "0.9.4"
 
 # HEIF everywhere but a Mac.
 [target.'cfg(not(target_os = "macos"))'.dependencies]
-# HEIF, through the system `libheif` — see `decode/heif/libheif.rs`. A Mac
+# HEIF, through the system `libheif`, or on Windows the one vcpkg built — see
+# `decode/heif/libheif.rs`. A Mac
 # reads HEIF through ImageIO instead and builds this for its tests alone,
 # which hold the two readers to each other.
 # `v1_23` to match the security-limits struct of the libheif this links
@@ -207,14 +208,27 @@ objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std"
 objc2-uniform-type-identifiers = { version = "0.3.2", default-features = false, features = ["std", "UTType"] }
 block2 = "0.6.2"
 
+# And what Windows is: the Win32 interface, by the bindings wgpu already links
+# for Direct3D, each corner of it a feature, so only those named are built.
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62.2", features = ["Win32_Storage_FileSystem"] }
+
 [build-dependencies]
+# Compiles `raw/shim.c`, the three accessors into LibRaw's data that its C
+# interface lacks, against the header of the library found. Already in the
+# tree as a build dependency of the Wayland crates, so it adds nothing.
+cc = "1"
+
+[target.'cfg(not(windows))'.build-dependencies]
 # Finds the system LibRaw for `decode::raw`, and refuses one older than the
 # struct layouts `raw/ffi.rs` transcribes — see `build.rs`.
 pkg-config = "0.3"
-# Compiles `raw/shim.c`, the three accessors into LibRaw's data that its C
-# interface lacks, against the header `pkg-config` found. Already in the
-# tree as a build dependency of the Wayland crates, so it adds nothing.
-cc = "1"
+
+[target.'cfg(windows)'.build-dependencies]
+# Finds it on Windows, which has no system one, in the vcpkg root that
+# `bin/windows-deps.ps1` makes — as `libheif-sys`, which this is already in
+# the tree under, finds libheif.
+vcpkg = "0.2.15"
 
 [dev-dependencies]
 # Drives the interface without a window, through the accessibility tree egui

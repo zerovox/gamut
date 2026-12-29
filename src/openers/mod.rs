@@ -18,6 +18,11 @@ mod macos;
 #[cfg(target_os = "macos")]
 pub use macos::{Opener, browse, edit, for_file, open};
 
+#[cfg(windows)]
+mod windows;
+#[cfg(windows)]
+pub use windows::{Opener, browse, edit, for_file, open};
+
 /// The longest name an item of the menu may wear, in characters.
 ///
 /// A program's name is two or three words and nothing here needs to bound it

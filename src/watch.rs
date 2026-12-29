@@ -111,6 +111,18 @@ impl Watch {
     }
 }
 
+/// Waits until something written now is dated later than anything written
+/// before, for the tests that change a directory the moment it has been read.
+/// NTFS dates by a clock that moves every 16 milliseconds at its slowest,
+/// where a kernel elsewhere keeps a finer one; a poll every [`INTERVAL`]
+/// never meets the difference.
+#[cfg(test)]
+pub fn next_tick() {
+    if cfg!(windows) {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
 impl Signature {
     /// `path` as `stat` sees it now, or `None` where there is nothing there:
     /// what else is kept per file tells a file rewritten since by it.

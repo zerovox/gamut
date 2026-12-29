@@ -557,7 +557,8 @@ mod tests {
     #[test]
     fn the_folder_is_written_from_home() {
         let home = Some(Path::new("/home/someone"));
-        let under = |folder: &str| folder_under(Path::new(folder), home);
+        // With the one separator, whichever the platform joins the two with.
+        let under = |folder: &str| folder_under(Path::new(folder), home).replace('\\', "/");
         assert_eq!(under("/home/someone"), "~");
         assert_eq!(under("/home/someone/Pictures/2026"), "~/Pictures/2026");
         assert_eq!(under("/home/someoneelse/a"), "/home/someoneelse/a");

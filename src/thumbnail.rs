@@ -20,8 +20,6 @@
 
 use std::fs;
 use std::io::Write;
-use std::os::unix::ffi::OsStrExt;
-use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
@@ -35,8 +33,11 @@ pub const SIDE: u32 = 512;
 
 /// The mode every directory of the cache is made with, and the mode every
 /// file in it is written with: the specification asks for both, the cache
-/// being a record of what the user has looked at.
+/// being a record of what the user has looked at. Windows has no modes: what
+/// is under the user's own `AppData` is the user's alone to begin with.
+#[cfg(unix)]
 const DIR_MODE: u32 = 0o700;
+#[cfg(unix)]
 const FILE_MODE: u32 = 0o600;
 
 /// The chunk names the specification requires, and the ones it recommends
@@ -81,10 +82,14 @@ impl Dirs {
     /// A Mac has no cache shared between programs that anyone else writes
     /// this way, so there it is this program's own, in the directory named
     /// by its identifier under `~/Library/Caches`, laid out the same.
+    /// Windows has none either, and keeps this program's own under its name in
+    /// `%LOCALAPPDATA%`.
     pub fn detect() -> Option<Self> {
         let cache = xdg::cache_home()?;
         let root = if cfg!(target_os = "macos") {
             cache.join(crate::APP_ID).join("thumbnails")
+        } else if cfg!(windows) {
+            cache.join(PROGRAM).join("thumbnails")
         } else {
             cache.join("thumbnails")
         };
@@ -112,7 +117,7 @@ pub fn uri(path: &Path) -> String {
     let glib = |byte: u8| byte.is_ascii_alphanumeric() || b"!$&'()*+,-./:=@_~".contains(&byte);
     format!(
         "file://{}",
-        crate::uri::percent_encoded(path.as_os_str().as_bytes(), glib)
+        crate::uri::percent_encoded(&crate::uri::path_bytes(path), glib)
     )
 }
 
@@ -225,19 +230,17 @@ pub fn text_chunks(
 pub fn write(dirs: &Dirs, dir: &Path, key: &Key, png: &[u8]) -> Result<()> {
     fs::create_dir_all(dir).with_context(|| format!("creating {}", dir.display()))?;
     for made in dir.ancestors() {
-        // Best effort: a directory that is not ours to chmod still holds the
-        // file, and a refusal here is not a reason to hold the thumbnail
-        // back.
-        let _ = fs::set_permissions(made, fs::Permissions::from_mode(DIR_MODE));
+        keep_private(made);
         if made == dirs.root {
             break;
         }
     }
     let temporary = dir.join(format!(".{}.{}.tmp", key.name, std::process::id()));
-    let written = fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .mode(FILE_MODE)
+    let mut options = fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, FILE_MODE);
+    let written = options
         .open(&temporary)
         .with_context(|| format!("creating {}", temporary.display()))
         .and_then(|mut file| {
@@ -254,6 +257,18 @@ pub fn write(dirs: &Dirs, dir: &Path, key: &Key, png: &[u8]) -> Result<()> {
     }
     renamed
 }
+
+/// Gives a directory of the cache the mode the specification asks for. Best
+/// effort: a directory that is not ours to chmod still holds the file, and a
+/// refusal here is not a reason to hold the thumbnail back.
+#[cfg(unix)]
+fn keep_private(dir: &Path) {
+    use std::os::unix::fs::PermissionsExt;
+    let _ = fs::set_permissions(dir, fs::Permissions::from_mode(DIR_MODE));
+}
+
+#[cfg(windows)]
+fn keep_private(_dir: &Path) {}
 
 /// Records in the fail directory that this version could not thumbnail the
 /// file `key` names as it stood at `mtime` and `size` bytes: a one-pixel
@@ -368,9 +383,16 @@ mod tests {
         (Dirs::under(&root), root)
     }
 
+    #[cfg(unix)]
+    fn mode(path: &Path) -> u32 {
+        use std::os::unix::fs::PermissionsExt;
+        fs::metadata(path).unwrap().permissions().mode() & 0o777
+    }
+
     /// The URI is spelled as GLib spells it: its unreserved set kept, and
     /// everything else — a space, a semicolon, a bracket, a byte of UTF-8 —
     /// percent-encoded in upper-case hex.
+    #[cfg(unix)]
     #[test]
     fn the_uri_is_spelled_as_glib_spells_it() {
         assert_eq!(
@@ -409,6 +431,7 @@ mod tests {
     /// The name is the hex of the digest of the URI, with `.png` after it —
     /// what `md5sum` prints for the same URI, which is what every other
     /// writer of the cache computes.
+    #[cfg(unix)]
     #[test]
     fn the_key_is_the_digest_of_the_uri() {
         let plain = key(Path::new("/tmp/a.png"));
@@ -442,7 +465,7 @@ mod tests {
     #[test]
     fn a_thumbnail_written_is_found_until_the_file_changes() {
         let (dirs, root) = cache("round-trip");
-        let key = key(Path::new("/tmp/picture.png"));
+        let key = key(&std::env::temp_dir().join("picture.png"));
         assert_eq!(lookup(&dirs, &key, 1000, 10), Lookup::Missing);
 
         let mut bytes = Vec::new();
@@ -462,17 +485,12 @@ mod tests {
         let found = dirs.xlarge.join(&key.name);
         assert_eq!(lookup(&dirs, &key, 1000, 10), Lookup::Fresh(found.clone()));
         assert_eq!(lookup(&dirs, &key, 1001, 10), Lookup::Missing);
-        assert_eq!(
-            fs::metadata(&found).unwrap().permissions().mode() & 0o777,
-            FILE_MODE
-        );
-        for dir in [&dirs.root, &dirs.xlarge] {
-            assert_eq!(
-                fs::metadata(dir).unwrap().permissions().mode() & 0o777,
-                DIR_MODE,
-                "{}",
-                dir.display()
-            );
+        #[cfg(unix)]
+        {
+            assert_eq!(mode(&found), FILE_MODE);
+            for dir in [&dirs.root, &dirs.xlarge] {
+                assert_eq!(mode(dir), DIR_MODE, "{}", dir.display());
+            }
         }
         let leftovers: Vec<_> = fs::read_dir(&dirs.xlarge)
             .unwrap()
@@ -496,16 +514,14 @@ mod tests {
     #[test]
     fn a_failure_is_remembered_for_the_file_as_it_was() {
         let (dirs, root) = cache("failure");
-        let key = key(Path::new("/tmp/broken.png"));
+        let key = key(&std::env::temp_dir().join("broken.png"));
         write_failure(&dirs, &key, 7, 100).expect("the temporary directory is writable");
         assert_eq!(lookup(&dirs, &key, 7, 100), Lookup::Failed);
         assert_eq!(lookup(&dirs, &key, 8, 100), Lookup::Missing);
         // Finished within the second it was read half written in.
         assert_eq!(lookup(&dirs, &key, 7, 4096), Lookup::Missing);
-        assert_eq!(
-            fs::metadata(&dirs.fail).unwrap().permissions().mode() & 0o777,
-            DIR_MODE
-        );
+        #[cfg(unix)]
+        assert_eq!(mode(&dirs.fail), DIR_MODE);
         fs::remove_dir_all(root).unwrap();
     }
 }

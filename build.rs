@@ -26,11 +26,48 @@
 //! in the struct to transcribe — the mosaic, and the black levels. Built
 //! with the header the link found, so the offsets are the installed
 //! version's whatever it is.
+//!
+//! On Windows there is no system library to find, and LibRaw is one that
+//! `bin/windows-deps.ps1` builds with vcpkg, static, beside the libheif that
+//! `libheif-sys` finds the same way. The `vcpkg` crate prints its link lines,
+//! those of what LibRaw is itself built on among them. It cannot say what
+//! version it found; the script pins one, and the check at run time holds
+//! there as it does everywhere.
+
+use std::path::PathBuf;
 
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
+    let include_paths = link_libraw();
+    println!("cargo:rerun-if-changed=src/image/decode/raw/shim.c");
+    cc::Build::new()
+        .file("src/image/decode/raw/shim.c")
+        .includes(&include_paths)
+        .warnings(true)
+        // makepkg puts -flto in CFLAGS, which would leave only GCC's bytecode
+        // in the archive, and Rust's linker, lld, reads none of it: the
+        // accessors would go missing at the link. CFLAGS comes after the
+        // flags given here, so -fno-lto would lose to it; fat objects carry
+        // machine code beside the bytecode whichever order the two are in.
+        .flag_if_supported("-ffat-lto-objects")
+        .compile("gamut_libraw_shim");
+}
+
+/// Prints the lines that link vcpkg's LibRaw, and says where its header is.
+#[cfg(windows)]
+fn link_libraw() -> Vec<PathBuf> {
+    println!("cargo:rerun-if-env-changed=VCPKG_ROOT");
+    vcpkg::find_package("libraw")
+        .expect("LibRaw, built by bin/windows-deps.ps1 or in the vcpkg that VCPKG_ROOT names")
+        .include_paths
+}
+
+/// Prints the lines that link the system's LibRaw, or the prefix's, and says
+/// where its header is.
+#[cfg(not(windows))]
+fn link_libraw() -> Vec<PathBuf> {
     println!("cargo:rerun-if-env-changed=GAMUT_LIBRAW_PREFIX");
-    let prefix = std::env::var_os("GAMUT_LIBRAW_PREFIX").map(std::path::PathBuf::from);
+    let prefix = std::env::var_os("GAMUT_LIBRAW_PREFIX").map(PathBuf::from);
     if let Some(prefix) = &prefix {
         // SAFETY: a build script is one thread, and nothing else reads the
         // environment while it is set.
@@ -66,16 +103,5 @@ fn main() {
     if prefix.is_some() {
         println!("cargo:rustc-link-lib=z");
     }
-    println!("cargo:rerun-if-changed=src/image/decode/raw/shim.c");
-    cc::Build::new()
-        .file("src/image/decode/raw/shim.c")
-        .includes(&library.include_paths)
-        .warnings(true)
-        // makepkg puts -flto in CFLAGS, which would leave only GCC's bytecode
-        // in the archive, and Rust's linker, lld, reads none of it: the
-        // accessors would go missing at the link. CFLAGS comes after the
-        // flags given here, so -fno-lto would lose to it; fat objects carry
-        // machine code beside the bytecode whichever order the two are in.
-        .flag_if_supported("-ffat-lto-objects")
-        .compile("gamut_libraw_shim");
+    library.include_paths
 }

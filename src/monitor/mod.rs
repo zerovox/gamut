@@ -23,7 +23,8 @@
 //!
 //! The table is keyed by what [`key_of`] makes of winit's handle for the
 //! same monitor, so that the application never has to know what a platform
-//! calls one. `wayland.rs` answers on Linux, `macos.rs` on a Mac.
+//! calls one. `wayland.rs` answers on Linux, `macos.rs` on a Mac,
+//! `windows.rs` on Windows.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -40,6 +41,11 @@ pub use wayland::watch;
 mod macos;
 #[cfg(target_os = "macos")]
 pub use macos::{key_of, reserved, watch};
+
+#[cfg(windows)]
+mod windows;
+#[cfg(windows)]
+pub use windows::{key_of, reserved, watch};
 
 /// The key the table knows `monitor` by: the name the compositor gives it
 /// on Wayland — "DP-2", say — which is also the name winit gives its handle.

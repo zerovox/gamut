@@ -165,6 +165,7 @@ mod tests {
 
     /// A directory named like an image is not an image, whether it is one
     /// outright or a link to one; a link to an image is.
+    #[cfg(unix)]
     #[test]
     fn a_directory_named_like_an_image_is_left_out() {
         let dir = std::env::temp_dir().join(format!("gamut-listing-{}", std::process::id()));
@@ -184,6 +185,7 @@ mod tests {
     /// images: not a hidden one, not a link to one — a link back up the
     /// tree being how a walk would loop. One named like an image is a
     /// directory like any other.
+    #[cfg(unix)]
     #[test]
     fn a_directory_lists_the_subdirectories_worth_walking_into() {
         let dir = std::env::temp_dir().join(format!("gamut-contents-{}", std::process::id()));

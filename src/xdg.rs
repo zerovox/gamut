@@ -8,6 +8,11 @@
 //! configuration stays in `~/.config`, where someone who edits a file by
 //! hand from a terminal will look for it on either system.
 //!
+//! On Windows too the variables are honored where they are set, and otherwise
+//! everything goes where a Windows program keeps it, under `AppData`: the
+//! configuration in the half that follows the user from machine to machine,
+//! the cache and the state in the half that stays on this one.
+//!
 //! A variable set to nothing is a variable not set, which is how a session
 //! says it has none rather than that the answer is the root of the
 //! filesystem; and a relative path is ignored, as the specification asks,
@@ -25,35 +30,43 @@ pub fn env_path(name: &str) -> Option<PathBuf> {
     absolute(std::env::var_os(name)?)
 }
 
-/// The user's home directory.
+/// The user's home directory: `$HOME`, or on Windows `%USERPROFILE%`, a `HOME`
+/// there being only what some shell brought with it.
 pub fn home() -> Option<PathBuf> {
-    env_path("HOME")
+    env_path(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
 }
 
-/// `$XDG_CACHE_HOME`, or `~/.cache` — `~/Library/Caches` on macOS.
+/// `$XDG_CACHE_HOME`, or `~/.cache` — `~/Library/Caches` on macOS,
+/// `%LOCALAPPDATA%` on Windows.
 pub fn cache_home() -> Option<PathBuf> {
     let fallback = if cfg!(target_os = "macos") {
         "Library/Caches"
     } else {
         ".cache"
     };
-    env_path("XDG_CACHE_HOME").or_else(|| Some(home()?.join(fallback)))
+    env_path("XDG_CACHE_HOME")
+        .or_else(|| app_data("LOCALAPPDATA"))
+        .or_else(|| Some(home()?.join(fallback)))
 }
 
-/// `$XDG_CONFIG_HOME`, or `~/.config`.
+/// `$XDG_CONFIG_HOME`, or `~/.config` — `%APPDATA%` on Windows.
 pub fn config_home() -> Option<PathBuf> {
-    env_path("XDG_CONFIG_HOME").or_else(|| Some(home()?.join(".config")))
+    env_path("XDG_CONFIG_HOME")
+        .or_else(|| app_data("APPDATA"))
+        .or_else(|| Some(home()?.join(".config")))
 }
 
 /// `$XDG_STATE_HOME`, or `~/.local/state` — `~/Library/Application Support`
-/// on macOS.
+/// on macOS, `%LOCALAPPDATA%` on Windows.
 pub fn state_home() -> Option<PathBuf> {
     let fallback = if cfg!(target_os = "macos") {
         "Library/Application Support"
     } else {
         ".local/state"
     };
-    env_path("XDG_STATE_HOME").or_else(|| Some(home()?.join(fallback)))
+    env_path("XDG_STATE_HOME")
+        .or_else(|| app_data("LOCALAPPDATA"))
+        .or_else(|| Some(home()?.join(fallback)))
 }
 
 /// `$XDG_DATA_HOME`, or `~/.local/share`.
@@ -89,6 +102,12 @@ pub fn data_dirs() -> Vec<PathBuf> {
     dirs
 }
 
+/// The half of `AppData` that `name` names, on Windows; elsewhere there is
+/// none, whatever the environment holds.
+fn app_data(name: &str) -> Option<PathBuf> {
+    cfg!(windows).then(|| env_path(name)).flatten()
+}
+
 /// `value` as a path, if it is one worth having: not empty, and absolute.
 fn absolute(value: OsString) -> Option<PathBuf> {
     if value.is_empty() {
@@ -117,10 +136,12 @@ mod tests {
         assert_eq!(absolute(OsString::from("")), None);
         assert_eq!(absolute(OsString::from("cache")), None);
         assert_eq!(absolute(OsString::from("./cache")), None);
-        assert_eq!(
-            absolute(OsString::from("/home/me/.cache")),
-            Some(PathBuf::from("/home/me/.cache"))
-        );
+        let cache = if cfg!(windows) {
+            r"C:\Users\me\cache"
+        } else {
+            "/home/me/.cache"
+        };
+        assert_eq!(absolute(OsString::from(cache)), Some(PathBuf::from(cache)));
     }
 
     /// A search path is split at the colons, and the relative entries in

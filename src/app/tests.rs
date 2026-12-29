@@ -86,6 +86,7 @@ fn walk(app: &mut App) -> Effect {
 /// directory watch on the loop's own cadence once was.
 fn poll_directories(app: &mut App) -> Effect {
     let events = app.trees.walker.poll_here();
+    crate::watch::next_tick();
     told(app, events)
 }
 

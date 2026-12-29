@@ -15,6 +15,7 @@ impl Tree {
     /// Writes an empty file at each of `paths`, relative to the tree, with
     /// the directories they need.
     fn files(&self, paths: &[&str]) -> &Self {
+        crate::watch::next_tick();
         for path in paths {
             let path = self.0.join(path);
             std::fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -121,6 +122,7 @@ fn a_recursive_walk_goes_depth_first_in_name_order() {
 
 /// A hidden directory is not walked into, nor a link to one — and a link
 /// back up the tree, the loop a walk would otherwise never leave.
+#[cfg(unix)]
 #[test]
 fn a_walk_goes_round_no_loop_and_into_nothing_hidden() {
     let tree = Tree::new("loop");
@@ -146,19 +148,25 @@ fn only_a_root_that_will_not_read_is_reported() {
         "{events:?}"
     );
 
-    // Unreadable to anyone but root, who reads it anyway.
-    if unsafe { libc::geteuid() } == 0 {
-        return;
+    // Unreadable to anyone but root, who reads it anyway. Windows has no
+    // mode to take away.
+    #[cfg(unix)]
+    {
+        if unsafe { libc::geteuid() } == 0 {
+            return;
+        }
+        use std::os::unix::fs::PermissionsExt;
+        let tree = Tree::new("locked");
+        tree.files(&["a.png", "locked/b.png"]);
+        std::fs::set_permissions(tree.at("locked"), std::fs::Permissions::from_mode(0o000))
+            .unwrap();
+        walk(&mut walking, &tree.0, true);
+        let events = walk_out(&mut walking);
+        std::fs::set_permissions(tree.at("locked"), std::fs::Permissions::from_mode(0o755))
+            .unwrap();
+        assert_eq!(found(&events), [tree.at("a.png")]);
+        assert_eq!(done(&events), [(tree.0.clone(), 1, false)]);
     }
-    use std::os::unix::fs::PermissionsExt;
-    let tree = Tree::new("locked");
-    tree.files(&["a.png", "locked/b.png"]);
-    std::fs::set_permissions(tree.at("locked"), std::fs::Permissions::from_mode(0o000)).unwrap();
-    walk(&mut walking, &tree.0, true);
-    let events = walk_out(&mut walking);
-    std::fs::set_permissions(tree.at("locked"), std::fs::Permissions::from_mode(0o755)).unwrap();
-    assert_eq!(found(&events), [tree.at("a.png")]);
-    assert_eq!(done(&events), [(tree.0.clone(), 1, false)]);
 }
 
 /// The cap stops the walking: the batch that crosses it is cut to fit,

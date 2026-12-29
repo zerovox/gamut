@@ -349,6 +349,7 @@ mod tests {
         assert_eq!(numbers(0x1000_0000_0005), (4096, 5));
     }
 
+    #[cfg(unix)]
     #[test]
     fn only_cards_with_a_connected_output_are_read() {
         let root = std::env::temp_dir().join(format!("gamut-drm-{}", std::process::id()));
@@ -394,6 +395,7 @@ mod tests {
     /// The compositor's main device is a node under `/sys/dev/char` — the
     /// card's own or its render node — whose `device` is the PCI device
     /// behind it, as under `/sys/class/drm`.
+    #[cfg(unix)]
     #[test]
     fn the_main_device_is_resolved_through_the_character_devices() {
         let root = std::env::temp_dir().join(format!("gamut-char-{}", std::process::id()));

@@ -132,7 +132,7 @@ fn folder_words(pass: &mut Pass, ui: &mut egui::Ui) {
     }
     let body = egui::TextStyle::Body.resolve(ui.style());
     let last = folder
-        .rsplit(std::path::MAIN_SEPARATOR)
+        .rsplit(std::path::is_separator)
         .next()
         .map_or(0, |last| last.chars().count() + 1);
     let words = filmstrip::cut_middle(ui, SEPARATOR, folder, last, &body, room);

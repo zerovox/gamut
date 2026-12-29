@@ -3,7 +3,7 @@
 //! What is copied and what a paste is taken as are the same everywhere, and
 //! are here: the types, the table of pictures a paste may be, and the thread
 //! that watches for one. How the clipboard is spoken to is the platform's —
-//! `wayland.rs` on Linux, `macos.rs` on a Mac.
+//! `wayland.rs` on Linux, `macos.rs` on a Mac, `windows.rs` on Windows.
 //!
 //! Reading always belongs to somebody else, who is asked for the selection
 //! under one of the types they said they could produce. How long that takes
@@ -22,6 +22,11 @@ pub use wayland::{SERVE_ARGUMENT, copy, offered_image, receive, serve};
 mod macos;
 #[cfg(target_os = "macos")]
 pub use macos::{copy, offered_image, receive};
+
+#[cfg(windows)]
+mod windows;
+#[cfg(windows)]
+pub use windows::{copy, offered_image, receive};
 
 /// Words. On Wayland, offering this brings `text/plain;charset=utf-8`,
 /// `STRING`, `UTF8_STRING` and `TEXT` with it, so that a reader gets the
@@ -122,7 +127,8 @@ mod tests {
 
     #[test]
     fn a_uri_list_is_one_crlf_terminated_line() {
-        assert_eq!(uri_list(Path::new("/tmp/a.png")), "file:///tmp/a.png\r\n");
+        let path = std::env::temp_dir().join("a.png");
+        assert_eq!(uri_list(&path), format!("{}\r\n", crate::uri::file(&path)));
     }
 
     /// A paste is written to a file and then opened again, so a type offered

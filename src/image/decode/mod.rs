@@ -139,11 +139,25 @@ impl<'a> Positioned<'a> {
 
 impl Read for Positioned<'_> {
     fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
-        use std::os::unix::fs::FileExt;
-        let read = self.file.read_at(buffer, self.position)?;
+        let read = read_at(self.file, buffer, self.position)?;
         self.position += read as u64;
         Ok(read)
     }
+}
+
+/// Reads at `position`, wherever the file's own offset is.
+#[cfg(unix)]
+fn read_at(file: &File, buffer: &mut [u8], position: u64) -> std::io::Result<usize> {
+    std::os::unix::fs::FileExt::read_at(file, buffer, position)
+}
+
+/// The same on Windows, where the position goes with the read too, but the
+/// read leaves the file's own offset after what it read. So a file being read
+/// this way is not to be read by its own offset at the same time; what is
+/// read afterwards starts with a seek, as every decoder does.
+#[cfg(windows)]
+fn read_at(file: &File, buffer: &mut [u8], position: u64) -> std::io::Result<usize> {
+    std::os::windows::fs::FileExt::seek_read(file, buffer, position)
 }
 
 impl Seek for Positioned<'_> {

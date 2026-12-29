@@ -61,6 +61,8 @@ const TOOLKIT: &str = "Image::ExifTool ";
 const EXTRA_DIRS: &[&str] = &["/usr/bin/vendor_perl"];
 #[cfg(target_os = "macos")]
 const EXTRA_DIRS: &[&str] = &["/opt/homebrew/bin", "/usr/local/bin", "/opt/local/bin"];
+#[cfg(windows)]
+const EXTRA_DIRS: &[&str] = &[];
 
 /// What exiftool read from one file.
 #[derive(Clone, Debug, PartialEq)]

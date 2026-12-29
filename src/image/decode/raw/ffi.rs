@@ -174,7 +174,10 @@ pub const DEMOSAIC_AHD: c_int = 3;
 /// Rec. 2020.
 pub const OUTPUT_REC2020: c_int = 8;
 
-#[link(name = "raw_r")]
+// Said to be static on Windows, where a function is otherwise taken to come
+// from a DLL and is called through a table that a static library has none of.
+#[cfg_attr(windows, link(name = "raw_r", kind = "static"))]
+#[cfg_attr(not(windows), link(name = "raw_r"))]
 unsafe extern "C" {
     pub fn libraw_init(flags: c_uint) -> *mut Data;
     pub fn libraw_close(data: *mut Data);

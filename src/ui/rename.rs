@@ -110,7 +110,7 @@ pub fn judge_name(typed: &str, exists: impl FnOnce(&str) -> bool) -> Result<(), 
     if typed.is_empty() {
         return Err(Refusal::Empty);
     }
-    if typed.contains('/') {
+    if typed.contains(std::path::is_separator) {
         return Err(Refusal::Slash);
     }
     if typed == "." || typed == ".." || typed.contains('\0') {

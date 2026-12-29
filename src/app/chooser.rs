@@ -513,7 +513,10 @@ pub fn relative(path: &Path, common: &Path) -> (String, String) {
         .unwrap_or_default();
     let parent = path.parent().unwrap_or(Path::new(""));
     let dir = parent.strip_prefix(common).unwrap_or(parent);
-    let dir = dir.to_string_lossy().trim_end_matches('/').to_string();
+    let dir = dir
+        .to_string_lossy()
+        .trim_end_matches(std::path::is_separator)
+        .to_string();
     (dir, name)
 }
 

@@ -269,6 +269,10 @@ fn lower_priority() {
     }
 }
 
+/// On Windows, not lowered yet.
+#[cfg(windows)]
+fn lower_priority() {}
+
 /// The queue: the files whose headers are yet to be read, the files whose
 /// thumbnails are, and every path that has ever been put in it, so that a
 /// file enqueued twice is done once. A file goes through the first queue

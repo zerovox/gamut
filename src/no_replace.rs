@@ -6,15 +6,21 @@
 //! than overwrite a file the user had. How a rename is told to refuse is the
 //! kernel's business, which is why this is a file of its own.
 
+#[cfg(unix)]
 use std::ffi::CString;
+#[cfg(any(unix, test))]
 use std::fs;
-use std::io::{self, ErrorKind};
+use std::io;
+#[cfg(any(unix, test))]
+use std::io::ErrorKind;
+#[cfg(unix)]
 use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
 
 /// Renames `from` to `to`, refusing with `AlreadyExists` if anything is at
 /// `to` — atomically, through the kernel, where the filesystem can, and by
 /// looking first where it cannot.
+#[cfg(unix)]
 pub fn rename_no_replace(from: &Path, to: &Path) -> io::Result<()> {
     let c = |path: &Path| CString::new(path.as_os_str().as_bytes()).map_err(io::Error::other);
     let (from_c, to_c) = (c(from)?, c(to)?);
@@ -54,6 +60,18 @@ fn exclusive_rename(from: &CString, to: &CString) -> libc::c_int {
 fn exclusive_rename(from: &CString, to: &CString) -> libc::c_int {
     // SAFETY: two valid NUL-terminated paths, and a flag the kernel defines.
     unsafe { libc::renamex_np(from.as_ptr(), to.as_ptr(), libc::RENAME_EXCL) }
+}
+
+/// The same on Windows, where a move refuses what is in its way unless it is
+/// told to replace it, as `std::fs::rename` tells it to.
+#[cfg(windows)]
+pub fn rename_no_replace(from: &Path, to: &Path) -> io::Result<()> {
+    use windows::Win32::Storage::FileSystem::{MOVE_FILE_FLAGS, MoveFileExW};
+    use windows::core::HSTRING;
+
+    let (from, to) = (HSTRING::from(from), HSTRING::from(to));
+    // SAFETY: two NUL-terminated paths, which outlive the call.
+    unsafe { MoveFileExW(&from, &to, MOVE_FILE_FLAGS(0)) }.map_err(|_| io::Error::last_os_error())
 }
 
 #[cfg(test)]

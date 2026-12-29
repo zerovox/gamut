@@ -7,6 +7,7 @@
 // On a Mac, only a trash in a directory of the tests' own is laid out this
 // way, so the half that finds the user's trash is never called there.
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+#[cfg(unix)]
 mod freedesktop;
 #[cfg(target_os = "linux")]
 pub use freedesktop::{Entry, Trash, restore};
@@ -15,6 +16,11 @@ pub use freedesktop::{Entry, Trash, restore};
 mod macos;
 #[cfg(target_os = "macos")]
 pub use macos::{Entry, Trash, restore};
+
+#[cfg(windows)]
+mod windows;
+#[cfg(windows)]
+pub use windows::{Entry, Trash, restore};
 
 /// Why a restore did not happen.
 #[derive(Debug)]

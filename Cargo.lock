@@ -1024,9 +1024,11 @@ dependencies = [
  "tiff",
  "timeago",
  "ultrahdr-rs",
+ "vcpkg",
  "wayland-client",
  "wayland-protocols",
  "wgpu",
+ "windows",
  "winit",
  "wl-clipboard-rs",
 ]
